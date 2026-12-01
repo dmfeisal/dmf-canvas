@@ -18,7 +18,7 @@ Product approver is the repository owner; individual approval dates are unknown 
 | D02 | Observed architecture | Framework-neutral native ESM, explicit owners, optional adapters | [package](../../package.json), [API](../API.md); historical implementation author/date not established here |
 | D03 | Proposed | Excalidraw → portable document → viewer → stories dependency order | [roadmap](PRODUCT-ROADMAP.md); approval pending |
 | D04 | Proposed | Iframe-first public viewer with self-hostable files | [viewer spec](../architecture/VIEWER-EMBED-SPEC.md); approval pending |
-| D05 | Open | Stable ID and migration design, bounds and connectors | [document spec](../architecture/CANVAS-DOCUMENT-SPEC.md); engineering proposal needed |
+| D05 | Accepted 1 December 2026 (IDs, versions and bounds; connectors deferred) | Stable ID and migration design, bounds and connectors | [identity RFC](../architecture/PORTABLE-IDENTITY-RFC.md); [document spec](../architecture/CANVAS-DOCUMENT-SPEC.md) |
 | D06 | Open | Public license and distribution policy | [release checklist](../RELEASE-CHECKLIST.md); repository owner; no license selected |
 | D07 | Proposed | Free/self-hostable core; paid hosting experiments later | [business hypotheses](BUSINESS-MODEL.md); no billing approval |
 | D08 | Open | Prioritize product milestones against legacy version proposals | [roadmap reconciliation](PRODUCT-ROADMAP.md); repository owner |

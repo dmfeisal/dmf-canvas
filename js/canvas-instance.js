@@ -1,4 +1,4 @@
-import {validatePortable} from './canvas-portable-data.js';
+import {validatePortable, isSchema5Record, portableVersion, newPortableId} from './canvas-portable-data.js';
 import { createChangeTracker } from './canvas-instance-changes.js';
 import { resolveSettings } from './canvas-instance-settings.js';
 import { validateTransfer } from './canvas-instance-clipboard.js';
@@ -1190,7 +1190,7 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
   function savePortableDocument(){
     const board=saveDocument();let index=0;
     const nodes=[...owners.values()].filter(entry=>entry.present).map(entry=>({id:entry.portableId,data:entry.created?board.objects[index++]:board.originals.find(item=>item.id===entry.id).data,...(entry.portableSource?{source:entry.portableSource}:{})}));
-    return validatePortable({format:'dmf-canvas-portable',version:nodes.some(node=>node.data.type==='shape')?3:nodes.some(node=>node.data.tool==='highlighter')?2:1,nodes},documents?.validate);
+    return validatePortable({format:'dmf-canvas-portable',version:portableVersion(nodes.map(node=>node.data)),nodes},documents?.validate);
   }
   function loadPortableDocument(input){
     if(!alive)return result(false,'destroyed');
@@ -1200,7 +1200,7 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     const value=validatePortable(input,documents?.validate);
     if([...owners.values()].some(entry=>!entry.created))return result(false,'unsupported');
     // The internal board uses the newest schema this reader accepts, so every validated portable record (shapes included) loads.
-    const loaded=loadDocument({format:'dmf-canvas',version:4,originals:[],objects:value.nodes.map(node=>node.data)});
+    const loaded=loadDocument({format:'dmf-canvas',version:5,originals:[],objects:value.nodes.map(node=>node.data)});
     if(loaded.ok)for(const [index,entry]of [...owners.values()].entries()){entry.portableId=value.nodes[index].id;entry.portableSource=value.nodes[index].source??null;}
     return loaded;
   }
@@ -1212,7 +1212,7 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     // Validate the complete envelope before allocating or changing live owners.
     const json=JSON.stringify(document);if(!json||new TextEncoder().encode(json).byteLength>1048576)throw new RangeError('Board file exceeds 1 MiB.');
     const value=JSON.parse(json),originals=[...owners.values()].filter(entry=>!entry.created);
-    if(value?.format!=='dmf-canvas'||![1,2,3,4,5].includes(value.version)||!Array.isArray(value.originals)||!Array.isArray(value.objects)||value.originals.length!==originals.length||value.objects.length+originals.length>50||value.version===1&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.state?.typography||item?.layout?.fontSize>200)||value.version<3&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.tool==='highlighter')||value.version<4&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.type==='shape'))throw new TypeError('Unsupported board file.');
+    if(value?.format!=='dmf-canvas'||![1,2,3,4,5].includes(value.version)||!Array.isArray(value.originals)||!Array.isArray(value.objects)||value.originals.length!==originals.length||value.objects.length+originals.length>50||value.version===1&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.state?.typography||item?.layout?.fontSize>200)||value.version<3&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.tool==='highlighter')||value.version<4&&[...value.originals.map(item=>item?.data),...value.objects].some(item=>item?.type==='shape')||value.version<5&&[...value.originals.map(item=>item?.data),...value.objects].some(isSchema5Record))throw new TypeError('Unsupported board file.');
     const ids=new Set();
     const plans=value.originals.map(item=>{
       const entry=originals.find(entry=>entry.id===item.id);if(!entry||ids.has(item.id))throw new TypeError('Board originals do not match this canvas.');ids.add(item.id);
@@ -1339,7 +1339,8 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
       let entry = { id: ++serial, element, adapter, alive: true, present:true, created, locked, group:null, name: String(adapter.name || 'Text').slice(0,100),label: null,
         layer:created?Math.max(-1,...[...owners.values()].map(entry=>entry.layer))+1:Number.parseInt(view.getComputedStyle(element).zIndex)||0,
         zIndex:element.style.getPropertyValue('z-index'),zPriority:element.style.getPropertyPriority('z-index'),lockedAttribute:element.getAttribute('data-canvas-instance-locked'),tab: element.getAttribute('tabindex'), selectedAttribute: element.getAttribute('data-canvas-instance-selected'), editingAttribute: element.getAttribute('data-canvas-instance-editing') };
-      let portableNumber=entry.id;while([...owners.values()].some(owner=>owner.portableId==='node:'+portableNumber))portableNumber++;entry.portableId='node:'+portableNumber;
+      // Random, opaque node IDs (see canvas-portable-data.js): never the registration serial, which hosts reassign on every visit.
+      entry.portableId=newPortableId();while([...owners.values()].some(owner=>owner.portableId===entry.portableId))entry.portableId=newPortableId();
       if (entry.tab === null) element.setAttribute('tabindex','0');
       owners.set(element,entry);registrations.set(element,entry);applyLock(entry,locked);
       // The start state Reset returns to: the owner's state, lock and layer when the object was registered.

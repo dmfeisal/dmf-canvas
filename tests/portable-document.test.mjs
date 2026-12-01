@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {validatePortableDocument,migrateLegacyDocument,importExcalidraw} from '../documents.js';
+import {newPortableId} from '../js/canvas-portable-data.js';
 const data=()=>({type:'text',layout:{left:40,top:40,width:180,height:30,fontSize:20},text:'Hello',state:{x:0,y:0,scale:1,angle:0,width:'180px',content:'Hello'}});
 const portable=()=>({format:'dmf-canvas-portable',version:1,nodes:[{id:'node:1',data:data()}]});
 test('portable validation isolates bounded records and rejects ambiguous identities graphs and future versions',()=>{
  const input=portable(),out=validatePortableDocument(input);input.nodes[0].data.text='changed';assert.equal(out.nodes[0].data.text,'Hello');
- for(const mutate of [d=>d.version=4,d=>d.nodes.push(d.nodes[0]),d=>d.nodes[0].id='<script>',d=>d.nodes[0].data.group=1,d=>d.nodes[0].data.layer=1,d=>d.nodes[0].source={format:'html',id:'x'},d=>d.nodes=Array(51).fill(d.nodes[0])]){const d=portable();mutate(d);assert.throws(()=>validatePortableDocument(d));}
+ for(const mutate of [d=>d.version=5,d=>d.nodes.push(d.nodes[0]),d=>d.nodes[0].id='<script>',d=>d.nodes[0].data.group=1,d=>d.nodes[0].data.layer=1,d=>d.nodes[0].source={format:'html',id:'x'},d=>d.nodes=Array(51).fill(d.nodes[0])]){const d=portable();mutate(d);assert.throws(()=>validatePortableDocument(d));}
  assert.throws(()=>validatePortableDocument({...portable(),unknown:'x'.repeat(1048576)}),RangeError);
 });
 test('schema 1 and 2 migrations preserve originals independently and deterministically',()=>{
- for(const version of [1,2]){const source={format:'dmf-canvas',version,originals:[{id:7,data:data()}],objects:[data()]};const result=migrateLegacyDocument(source);assert.deepEqual(result.nodes.map(n=>n.id),['legacy-original:7','legacy-object:0']);assert.deepEqual(migrateLegacyDocument(source),result);assert.equal(source.originals[0].id,7);}
+ for(const version of [1,2]){const source={format:'dmf-canvas',version,originals:[{id:7,data:data()}],objects:[data()]};const result=migrateLegacyDocument(source);assert.deepEqual(result.nodes.map(n=>n.id),['legacy-s'+version+'-0','legacy-s'+version+'-1']);assert.deepEqual(migrateLegacyDocument(source),result);assert.equal(source.originals[0].id,7);}
  const invalid={format:'dmf-canvas',version:1,originals:[],objects:[{...data(),state:{...data().state,typography:{font:'sans',size:20,weight:400,align:'left',wrap:'fixed'}}}]};assert.throws(()=>migrateLegacyDocument(invalid));
  assert.throws(()=>migrateLegacyDocument({format:'dmf-canvas',version:2,originals:[{id:1,data:data()},{id:1,data:data()}],objects:[]}));
 });
@@ -25,7 +26,7 @@ test('Excalidraw rejects bad envelopes and reports malformed supported elements 
 });
 
 test('frozen legacy file fixtures retain content and schema-2 typography on migration',async()=>{
- for(const version of [1,2]){const input=JSON.parse(await readFile(new URL('./fixtures/legacy-board-v'+version+'.json',import.meta.url),'utf8'));const doc=migrateLegacyDocument(input);assert.equal(doc.nodes[0].id,'legacy-original:7');assert.equal(doc.nodes[0].data.text,'Legacy fixture');assert.equal(doc.nodes[0].data.state.typography?.weight,version===2?600:undefined);}
+ for(const version of [1,2]){const input=JSON.parse(await readFile(new URL('./fixtures/legacy-board-v'+version+'.json',import.meta.url),'utf8'));const doc=migrateLegacyDocument(input);assert.equal(doc.nodes[0].id,'legacy-s'+version+'-0');assert.equal(doc.nodes[0].data.text,'Legacy fixture');assert.equal(doc.nodes[0].data.state.typography?.weight,version===2?600:undefined);}
 });
 
 test('Excalidraw shapes, lines and arrows convert with reported losses; bound and multi-point paths stay unsupported',async()=>{
@@ -53,4 +54,28 @@ test('Excalidraw shape conversion rejects malformed geometry instead of guessing
   {id:'flat',type:'rectangle',x:0,y:0,width:0,height:10},{id:'huge',type:'ellipse',x:0,y:0,width:1e9,height:10},
   {id:'dot',type:'line',x:0,y:0,points:[[5,5],[5,5]]},{id:'nan',type:'arrow',x:0,y:0,points:[[0,0],['1',2]]},{id:'thick',type:'diamond',x:0,y:0,width:20,height:20,strokeWidth:1000}]});
  assert.equal(result.document.nodes.length,0);assert(result.report.every(row=>row.status==='Unsupported'&&row.reasons.length));assert.equal(result.document.version,1,'Shape-free imports stay portable version 1');
+});
+
+const styled=()=>({...data(),state:{...data().state,typography:{font:'sans',size:20,weight:400,align:'left',wrap:'fixed',ink:'blue'}}});
+test('portable version 4 carries schema 5 styling, and lower versions refuse it',()=>{
+ const doc={format:'dmf-canvas-portable',version:4,nodes:[{id:'node:1',data:styled()}]};
+ assert.equal(validatePortableDocument(doc).version,4);
+ assert.throws(()=>validatePortableDocument({...doc,version:3}));
+ assert.throws(()=>validatePortableDocument({...doc,version:1}));
+ assert.equal(validatePortableDocument({...portable(),version:4}).version,1,'Plain content is written at the lowest version it needs');
+});
+test('schema 5 migrations keep styling, produce portable version 4 and schemas 1 to 4 refuse it',()=>{
+ const source={format:'dmf-canvas',version:5,originals:[],objects:[styled()]};
+ const result=migrateLegacyDocument(source);
+ assert.equal(result.version,4);assert.equal(result.nodes[0].id,'legacy-s5-0');assert.equal(result.nodes[0].data.state.typography.ink,'blue');
+ assert.deepEqual(migrateLegacyDocument(source),result);
+ for(const version of [1,2,3,4])assert.throws(()=>migrateLegacyDocument({...source,version}));
+});
+test('node data rejects unknown fields instead of dropping them',()=>{
+ const doc=portable();doc.nodes[0].data.bogus=true;assert.throws(()=>validatePortableDocument(doc));
+});
+test('new node IDs are random, opaque and accepted by the validator',()=>{
+ const ids=new Set(Array.from({length:200},newPortableId));assert.equal(ids.size,200);
+ for(const id of ids)assert.match(id,/^node-[0-9a-f]{32}$/);
+ assert.equal(validatePortableDocument({...portable(),nodes:[{id:newPortableId(),data:data()}]}).nodes.length,1);
 });
