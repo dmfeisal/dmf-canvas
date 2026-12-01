@@ -29,7 +29,7 @@ test('only schema 3 boards, transfers, drafts and migrations carry highlights',(
   const draft=JSON.stringify({format:'dmf-canvas-draft',version:1,savedAt:100,document:board(3)});
   assert.equal(parseLocalDraft(draft).document.version,3);
   const portable=version=>({format:'dmf-canvas-portable',version,nodes:[{id:'h1',data:highlight()}]});
-  assert.equal(validatePortableDocument(portable(2)).version,2);assert.throws(()=>validatePortableDocument(portable(1)),TypeError);assert.equal(validatePortableDocument(portable(3)).version,2,'Portable documents normalize to the lowest version their content needs');assert.throws(()=>validatePortableDocument(portable(4)),TypeError);
+  assert.equal(validatePortableDocument(portable(2)).version,2);assert.throws(()=>validatePortableDocument(portable(1)),TypeError);assert.equal(validatePortableDocument(portable(3)).version,2,'Portable documents normalize to the lowest version their content needs');assert.throws(()=>validatePortableDocument(portable(5)),TypeError);
   assert.equal(validatePortableDocument({format:'dmf-canvas-portable',version:2,nodes:[{id:'d1',data:drawing()}]}).version,1,'Highlight-free documents normalize to version 1');
 });
 
