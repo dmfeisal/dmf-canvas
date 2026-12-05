@@ -1,0 +1,26 @@
+/* Optional rulers (dmf-canvas/rulers, docs/prd/RULERS.md): 20px strips along the host's top and left edges in screen pixels.
+   Pointer-inert and aria-hidden. Paper, line, ink and selection colours fall back through the same chain as the canvas
+   labels and guides, so hosts that load only dmf-ui still render. The host must be positioned. */
+.canvas-rulers { position:absolute; inset:0; z-index:102; margin:0; pointer-events:none; }
+.canvas-rulers-corner, .canvas-rulers-ruler { position:absolute; box-sizing:border-box; margin:0; overflow:hidden;
+  background:var(--canvas-embed-toolbar,var(--dmf-color-paper-canvas,var(--background,Canvas))); }
+.canvas-rulers-corner { z-index:1; left:0; top:0; width:20px; height:20px; border-right:1px solid var(--dmf-color-line,var(--border,GrayText)); border-bottom:1px solid var(--dmf-color-line,var(--border,GrayText)); }
+.canvas-rulers-ruler--x { left:0; right:0; top:0; height:20px; border-bottom:1px solid var(--dmf-color-line,var(--border,GrayText));
+  --canvas-rulers-ink:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 35%,transparent);
+  background-image:linear-gradient(to right,var(--canvas-rulers-ink) 1px,transparent 1px),linear-gradient(to right,var(--canvas-rulers-ink) 1px,transparent 1px),linear-gradient(to right,var(--canvas-rulers-ink) 1px,transparent 1px);
+  background-size:10px 4px,50px 8px,100px 14px; background-position:0 100%,0 100%,0 100%; background-repeat:repeat-x; }
+.canvas-rulers-ruler--y { left:0; top:0; bottom:0; width:20px; border-right:1px solid var(--dmf-color-line,var(--border,GrayText));
+  --canvas-rulers-ink:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 35%,transparent);
+  background-image:linear-gradient(to bottom,var(--canvas-rulers-ink) 1px,transparent 1px),linear-gradient(to bottom,var(--canvas-rulers-ink) 1px,transparent 1px),linear-gradient(to bottom,var(--canvas-rulers-ink) 1px,transparent 1px);
+  background-size:4px 10px,8px 50px,14px 100px; background-position:100% 0,100% 0,100% 0; background-repeat:repeat-y; }
+.canvas-rulers-labels { position:absolute; inset:0; }
+.canvas-rulers-label { position:absolute; white-space:nowrap; color:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 55%,transparent); font:500 9px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.canvas-rulers-ruler--x .canvas-rulers-label { top:3px; transform:translateX(3px); }
+.canvas-rulers-ruler--y .canvas-rulers-label { left:2px; writing-mode:vertical-rl; transform:translateY(-100%) rotate(180deg); }
+.canvas-rulers-span { position:absolute; background:color-mix(in srgb,var(--dmf-color-canvas-selection,var(--primary,Highlight)) 16%,transparent); }
+.canvas-rulers-span[hidden], .canvas-rulers-mark[hidden] { display:none; }
+.canvas-rulers-ruler--x .canvas-rulers-span { top:0; bottom:0; }
+.canvas-rulers-ruler--y .canvas-rulers-span { left:0; right:0; }
+.canvas-rulers-mark { position:absolute; background:var(--dmf-color-canvas-selection,var(--primary,Highlight)); }
+.canvas-rulers-ruler--x .canvas-rulers-mark { top:0; bottom:0; width:1px; }
+.canvas-rulers-ruler--y .canvas-rulers-mark { left:0; right:0; height:1px; }

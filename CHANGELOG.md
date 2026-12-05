@@ -8,6 +8,18 @@ Covers the portable identity work (experimental portable documents) and the Expo
 - The shared custom host (`examples/shared/custom-host.js`) has an **Export PNG** button. It uses `dmf-canvas/export` with a copy of the example renderer, so the framework and Astro fixtures that copy that one file keep working. Example code only; the package is unchanged.
 - The configurator's preview has an **Export PNG** action in More › Board. It exports the selection, or the visible canvas when nothing is selected, at 2×, through `dmf-canvas/export` and an example renderer (`examples/configurator/canvas-export-renderer.js`) that draws the host through an SVG foreignObject. The example renderer embeds the page's stylesheets, but not fonts or images loaded from other origins, so the PNG can differ from the screen for those. Generated code includes the renderer as a fifth file, and the configurator's import map includes `dmf-canvas/export`.
 
+## 0.8.0-alpha.1 (prepared 5 December 2026, private, experimental)
+
+Starts the rulers work from [rulers](docs/prd/RULERS.md): an opt-in `dmf-canvas/rulers` entrypoint that a host mounts beside its canvas. Core gains read-only guide state only; it draws nothing.
+
+- `createCanvasRulers(host, {canvas})` mounts top and left rulers inside `host` (which must be positioned) in screen pixels from the host's top-left, with labels every 100px. It returns `{destroy()}`. Importing the entrypoint mounts nothing.
+- The rulers mark the selection span and any snapped line from `canvas.getGuides()`. They follow `canvas.subscribeGuides(listener)` and redraw on host resize.
+- Canvas gains `getGuides()` and `subscribeGuides(listener)`. Both are read-only: the returned state is frozen. `getGuides()` reads the current state; `subscribeGuides()` calls back only on changes, with no initial call.
+- Import `dmf-canvas/rulers.css` for the ruler styles. The rulers are pointer-inert and `aria-hidden`.
+- The configurator example has a Rulers (View) checkbox per preview. It is an example option, not a `configure()` setting.
+
+Known limits in this version: tick spacing does not change with zoom or pan, because the rulers are in screen pixels. The selection span and snap marks go beyond the PRD's tick-only scope. Migration: none. Hosts that do not import `dmf-canvas/rulers` render exactly as before, and the board, clipboard and portable document formats are unchanged. dmf-web's vendored archive is not updated by this version.
+
 ## 0.7.0 (prepared 14 November 2026, private)## 0.7.0 (prepared 14 November 2026, private)
 
 Completes [dmf-web parity](docs/prd/DMF-WEB-PARITY.md) phase 4, [styling and export](docs/prd/STYLING-EXPORT.md). Promotes 0.7.0-alpha.2 with no runtime change; the alpha entries below hold the details.

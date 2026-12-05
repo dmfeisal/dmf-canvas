@@ -108,6 +108,10 @@ export interface CommandResult {
 }
 /** Portable version 2 adds Highlighter strokes and version 3 adds shapes; documents use the lowest version their content needs. */
 export interface CanvasPortableDocument {format: "dmf-canvas-portable";version:1|2|3;nodes:{id:string;data:CanvasObjectDocument;source?:{format:"excalidraw";id:string}}[];}
+/** A rectangle in host-local CSS pixels, from the padding box's top-left corner. */
+export interface CanvasBox { readonly left:number; readonly top:number; readonly right:number; readonly bottom:number; }
+/** Read-only guide state (docs/prd/RULERS.md): `selection` is the selected objects' box (null when nothing is selected, editing or creating), and `snap` the lines a pointer drag currently snaps to on each axis (null when not snapping). Never saved. */
+export interface CanvasGuides { readonly selection:CanvasBox|null; readonly snap:{readonly x:number|null;readonly y:number|null}; }
 export interface CanvasInstance {
   savePortableDocument():CanvasPortableDocument;
   loadPortableDocument(input:unknown):CommandResult;
@@ -141,6 +145,10 @@ export interface CanvasInstance {
   markSaved(revision?:number):CommandResult;
   configure(patch:CanvasSettingsPatch):CommandResult;
   getState(): Readonly<CanvasState>;
+  /** The current guide state. Measures the selection on demand. */
+  getGuides(): Readonly<CanvasGuides>;
+  /** Calls the listener when the selection box or a snapped line changes. There is no initial call. Returns an unsubscribe function. */
+  subscribeGuides(listener:(guides:Readonly<CanvasGuides>)=>void):()=>void;
   saveDocument(): CanvasDocument;
   loadDocument(document: unknown): CommandResult;
   focus(): boolean;

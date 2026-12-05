@@ -126,8 +126,25 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     if (labelFrame !== null || !alive) return;
     labelFrame = view.requestAnimationFrame(() => { labelFrame = null; renderLabels(); });
   }
+  // Guide state (docs/prd/RULERS.md): read-only, host-local CSS pixels from the padding box's top-left. Core measures it
+  // only while someone subscribes, in the same frame as the labels, and never draws it.
+  const guideListeners = new Set();
+  let guideSelection = null, guideSnap = { x: null, y: null };
+  function selectionBox(entries) {
+    if (!alive || !entries.length || editing || creation) return null;
+    const rects = entries.map(entry => entry.element.getBoundingClientRect()), area = root.getBoundingClientRect();
+    const originX = area.left + root.clientLeft, originY = area.top + root.clientTop;
+    return Object.freeze({ left: Math.min(...rects.map(r => r.left)) - originX, top: Math.min(...rects.map(r => r.top)) - originY,
+      right: Math.max(...rects.map(r => r.right)) - originX, bottom: Math.max(...rects.map(r => r.bottom)) - originY });
+  }
+  function publishGuides() {
+    if (!guideListeners.size) return;
+    const snapshot = Object.freeze({ selection: guideSelection, snap: Object.freeze({ ...guideSnap }) });
+    for (const listener of [...guideListeners]) { try { listener(snapshot); } catch (error) { view.reportError(error); } }
+  }
   function renderLabels() {
     const entries = [...selection].filter(usable);
+    if (guideListeners.size) { guideSelection = selectionBox(entries); publishGuides(); }
     if (!alive || !settings.labels || !entries.length || editing || creation) { if (labelNodes) labelNodes.name.hidden = labelNodes.size.hidden = true; return; }
     labelNodes ??= (() => {
       const make = kind => { const node = root.ownerDocument.createElement('div'); node.className = 'canvas-instance-label canvas-instance-label--' + kind; node.setAttribute('aria-hidden', 'true'); node.hidden = true; root.append(node); return node; };
@@ -570,7 +587,10 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
       gapX: make('canvas-instance-gap canvas-instance-gap--x', true), gapY: make('canvas-instance-gap canvas-instance-gap--y', true) };
     return guides;
   }
-  function hideGuides() { if (guides) for (const node of Object.values(guides)) node.hidden = true; }
+  function hideGuides() {
+    if (guides) for (const node of Object.values(guides)) node.hidden = true;
+    if (guideSnap.x !== null || guideSnap.y !== null) { guideSnap = { x: null, y: null }; publishGuides(); }
+  }
   // The nearest non-overlapping gap to a peer that shares the other axis, in screen pixels (to a tenth, up to 1000).
   function nearestGap(moving, peers, axis) {
     const [start, end, crossStart, crossEnd] = axis === 'x' ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
@@ -588,6 +608,10 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     const context = active.snap, limits = active.session.limits, nodes = guideNodes();
     const dx = Math.max(limits.left, Math.min(limits.right, snapped.x)), dy = Math.max(limits.top, Math.min(limits.bottom, snapped.y));
     const place = (node, styles) => { node.hidden = false; Object.assign(node.style, styles); };
+    if (guideListeners.size) {
+      const next = { x: snapped.targetX === null ? null : snapped.targetX - context.originX, y: snapped.targetY === null ? null : snapped.targetY - context.originY };
+      if (next.x !== guideSnap.x || next.y !== guideSnap.y) { guideSnap = next; publishGuides(); }
+    }
     if (snapped.targetX === null) nodes.x.hidden = true; else place(nodes.x, { left: snapped.targetX - context.originX + 'px' });
     if (snapped.targetY === null) nodes.y.hidden = true; else place(nodes.y, { top: snapped.targetY - context.originY + 'px' });
     const moving = { left: context.left + dx, top: context.top + dy, right: context.left + context.width + dx, bottom: context.top + context.height + dy };
@@ -1288,6 +1312,18 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
       if(world)setCamera(cameraView);
       emit();return result(true);
     },
+    /** Read-only guide state (docs/prd/RULERS.md): the selection's box and the snapped lines, in host-local CSS pixels. */
+    getGuides() {
+      if (!alive) return Object.freeze({ selection: null, snap: Object.freeze({ x: null, y: null }) });
+      return Object.freeze({ selection: selectionBox([...selection].filter(usable)), snap: Object.freeze({ ...guideSnap }) });
+    },
+    /** Calls the listener when the selection box or a snapped line changes. No initial call: read getGuides() first. Returns an unsubscribe function. */
+    subscribeGuides(listener) {
+      if (typeof listener !== 'function') throw new TypeError('Guide listener must be a function.');
+      if (!alive) return () => {};
+      guideListeners.add(listener);
+      return () => { guideListeners.delete(listener); };
+    },
     saveDocument,
     savePortableDocument,
     loadPortableDocument,
@@ -1402,7 +1438,7 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
         for(const [name,value]of [['--canvas-instance-camera-x',original.cameraX],['--canvas-instance-camera-y',original.cameraY]])if(value)world.style.setProperty(name,value);else world.style.removeProperty(name);
         root.style.backgroundSize=original.size;root.style.backgroundPosition=original.position;if(!world.getAttribute('style'))world.removeAttribute('style');world=null;
       }
-      mounted.delete(root);status.remove();done.remove();if(guides)for(const node of Object.values(guides))node.remove();guides=null;if(labelFrame!==null)view.cancelAnimationFrame(labelFrame);labelFrame=null;if(labelNodes){labelNodes.name.remove();labelNodes.size.remove();}labelNodes=null;
+      mounted.delete(root);status.remove();done.remove();if(guides)for(const node of Object.values(guides))node.remove();guides=null;guideListeners.clear();if(labelFrame!==null)view.cancelAnimationFrame(labelFrame);labelFrame=null;if(labelNodes){labelNodes.name.remove();labelNodes.size.remove();}labelNodes=null;
       if (addedTabIndex && root.getAttribute('tabindex') === '0') root.removeAttribute('tabindex');
       if(originalMultiple===null)root.removeAttribute('data-canvas-instance-multiple');else root.setAttribute('data-canvas-instance-multiple',originalMultiple);
       if(originalReadOnly===null)root.removeAttribute('data-canvas-instance-readonly');else root.setAttribute('data-canvas-instance-readonly',originalReadOnly);
