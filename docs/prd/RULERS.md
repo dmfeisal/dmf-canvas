@@ -1,8 +1,8 @@
 ---
 title: "Rulers"
-status: proposed
+status: accepted
 owner: product
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-05
 source_of_truth: true
 related:
   - NAVIGATION.md
@@ -14,7 +14,7 @@ related:
 
 # Rulers
 
-Proposed optional rulers along the top and left edges of a Canvas host. They show a scale in **screen pixels**, so a reader can judge distances on screen at any zoom. The proposal is not on the [roadmap](../product/PRODUCT-ROADMAP.md) yet; this page records the proposal for approval before code.
+Optional rulers along the top and left edges of a Canvas host. They show a scale in **screen pixels**, so a reader can judge distances on screen at any zoom. Accepted 5 December 2026 and shipped as a prerelease, `0.8.0-alpha.1`, in [PR #52](https://github.com/dmfeisal/dmf-canvas/pull/52). The delivery status below lists what is still open.
 
 ## Decisions
 
@@ -40,17 +40,19 @@ Proposed optional rulers along the top and left edges of a Canvas host. They sho
 
 ## Package shape
 
-Rulers ship as a new entrypoint, `dmf-canvas/rulers`, with a `createCanvasRulers(host, {canvas, camera})` factory in the same style as `dmf-canvas/export`. Adding an entrypoint needs, in the same change: `package.json` `exports` and `files`, a `.d.ts`, the [API](../API.md) entry, type tests, and a package-boundary check that importing it mounts nothing.
+Rulers ship as a new entrypoint, `dmf-canvas/rulers`, with a `createCanvasRulers(host, {canvas})` factory in the same style as `dmf-canvas/export`. The factory takes no `camera` option in 0.8.0-alpha.1. Core exposes read-only `getGuides()` and `subscribeGuides()` for the selection span and snap lines, and draws nothing itself. Adding an entrypoint needs, in the same change: `package.json` `exports` and `files`, a `.d.ts`, the [API](../API.md) entry, type tests, and a package-boundary check that importing it mounts nothing.
 
-## Open questions
+## Decisions (accepted 5 December 2026)
 
-1. **Origin on a bounded host:** start at the host's top-left (proposed) or at the document origin?
-2. **Tick density:** fixed steps (proposed), or chosen by the host?
-3. **Shipping:** a prerelease such as `0.8.0-alpha.1`, since it is a new entrypoint and not part of the 0.7.x line.
+1. **Origin on a bounded host: host top-left. Accepted.** Matches the canvas.
+2. **Tick density: fixed steps. Accepted for 0.8.0-alpha.1.** Labels every 100 px in screen pixels, with fixed minor and major ticks. No host-chosen density yet.
+3. **Shipping: prerelease `0.8.0-alpha.1`. Accepted.**
+4. **Added beyond this PRD: selection span and snap marks.** Shipped through `getGuides()`/`subscribeGuides()`. They are read-only and never saved.
+5. **Not shipped: ticks that follow zoom and pan.** Screen-pixel ticks do not change with the camera, so the "follow pan and zoom" and "chosen from the current zoom" behaviour above is deferred. The `camera` option is also omitted. Both need a follow-up decision before the next release.
 
 ## Delivery
 
-1. Approve this proposal.
-2. Build `dmf-canvas/rulers` with a browser suite covering: ticks at several zoom levels, pass-through pointer events, the camera-off case, RTL, and the no-mount import check.
-3. Wire the configurator and custom host behind a View toggle.
-4. Update the package files, types, API docs, changelog and compatibility note (no format change).
+1. **Done:** approval, as recorded in the decisions above.
+2. **Partly done:** `dmf-canvas/rulers` is built and has unit and type tests, including the no-mount import check and host validation. The browser suite for ticks at several zoom levels, pass-through pointers, the camera-off case and RTL is not written yet.
+3. **Partly done:** the configurator has a per-preview Rulers (View) checkbox. The custom host is not wired.
+4. **Partly done:** package files, types, API docs and changelog are updated. The compatibility note (no format change) is not yet in `docs/COMPATIBILITY.md`.
