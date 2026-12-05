@@ -16,6 +16,10 @@ Unreleased inspector work uses native Popover and the existing owners' untransfo
 
 The opt-in camera changes no data format. Its position and zoom are host view state: they are never written to board, clipboard, draft or portable files, never enter history and never trigger change events. Hosts without `camera` behave exactly as in 0.4.0. On camera hosts, objects live in world coordinates inside the host-marked world element and are not clamped to the host, so a board saved from a camera host can hold positions outside the host's visible area, always within the ±100,000 layout and translation range readers accept; opening it on a bounded host clamps them as before. On camera hosts, the inspector reports world units.
 
+## Rulers (0.8.0-alpha.1, experimental)
+
+The opt-in `dmf-canvas/rulers` entrypoint changes no data format. Rulers are host view state: they are never written to board, clipboard, draft or portable files, never enter history and never trigger change events. Core adds only read-only `getGuides()` and `subscribeGuides()`, so hosts without the entrypoint behave exactly as in 0.7.1. The rulers' ticks are in screen pixels, so they do not follow zoom or pan in this version.
+
 ## Portable documents (version 4, experimental)
 
 Portable documents (`dmf-canvas-portable`, experimental and not in a released archive) use **version 4** when a record carries schema 5 styling; version 1 is the base, 2 adds Highlighter strokes and 3 adds shapes. Writers choose the lowest version the content needs, so plain documents are written exactly as before. Readers accept versions 1–4 and refuse a lower claimed version that carries styling, rather than dropping it. Node IDs are random (`node-` plus 32 hex characters); migrated schema 1–4 files get `legacy-s<version>-<index>` IDs. Board loading refuses styling in a version 4 board. See the [portable identity RFC](architecture/PORTABLE-IDENTITY-RFC.md).
