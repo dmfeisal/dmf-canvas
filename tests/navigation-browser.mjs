@@ -793,6 +793,7 @@ await check('a second PNG export waits behind the first; cancelling and timing o
 // PNG export in the configurator: More > Export PNG downloads a real PNG of preview A.
 await check('the configurator exports preview A as a PNG download from More',async()=>{
  await page.goto(navigationTest.base+'/examples/configurator/');
+ await page.waitForFunction(()=>!!document.querySelector('main').configurator?.previews?.A);
  await page.evaluate(()=>document.querySelector('main').configurator.previews.A.canvas.select(null));
  await page.click('[data-preview=A] [data-toolbar-action="more"]');
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.click('[data-preview=A] [data-toolbar-action="export"]')]);

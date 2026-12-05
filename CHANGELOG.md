@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (private, not yet packed)
 
+Covers the portable identity work (experimental portable documents) and the Export PNG example buttons. Board, clipboard and draft writers are unchanged; the board loader now refuses a version 4 board that carries schema 5 styling. The package has no new public API beyond what the entries below describe.
+
+- Portable documents (`dmf-canvas/documents`, experimental) follow the [portable identity RFC](docs/architecture/PORTABLE-IDENTITY-RFC.md). `savePortableDocument()` writes **portable version 4** when a record sets text ink, line height, letter spacing or a new paper colour, so older readers refuse the file instead of restyling it. Board files, clipboard transfers and portable documents use the same version rule. Node IDs are random (`node-` plus 32 hex characters) instead of registration-derived. Migrated schema 1–4 IDs are `legacy-s<version>-<index>`, and migration accepts board schema 5. Portable records reject unknown fields rather than dropping them, and the board loader refuses styling in a version 4 board. Migration IDs for the frozen legacy fixtures changed to the new scheme. The portable package version is unchanged until this is packed.
 - The shared custom host (`examples/shared/custom-host.js`) has an **Export PNG** button. It uses `dmf-canvas/export` with a copy of the example renderer, so the framework and Astro fixtures that copy that one file keep working. Example code only; the package is unchanged.
 - The configurator's preview has an **Export PNG** action in More › Board. It exports the selection, or the visible canvas when nothing is selected, at 2×, through `dmf-canvas/export` and an example renderer (`examples/configurator/canvas-export-renderer.js`) that draws the host through an SVG foreignObject. The example renderer embeds the page's stylesheets, but not fonts or images loaded from other origins, so the PNG can differ from the screen for those. Generated code includes the renderer as a fifth file, and the configurator's import map includes `dmf-canvas/export`.
 

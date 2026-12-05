@@ -39,12 +39,13 @@ test('only schema 4 boards, transfers, drafts and migrations carry shapes',()=>{
   for(const version of [1,2,3,6])assert.throws(()=>validateTransfer(transfer(version)),TypeError);
   const board=version=>({format:'dmf-canvas',version,originals:[],objects:[shape(),line({shape:'arrow'})]});
   const migrated=migrateLegacyDocument(board(4));assert.equal(migrated.version,3);assert.deepEqual(migrated.nodes.map(node=>node.data.shape),['rectangle','arrow']);
-  for(const version of [1,2,3,5])assert.throws(()=>migrateLegacyDocument(board(version)),TypeError);
+  for(const version of [1,2,3])assert.throws(()=>migrateLegacyDocument(board(version)),TypeError);
+  assert.equal(migrateLegacyDocument(board(5)).version,3,'Schema 5 boards carry shapes too, at portable version 3');
   const draft=JSON.stringify({format:'dmf-canvas-draft',version:1,savedAt:100,document:board(4)});
   assert.equal(parseLocalDraft(draft).document.version,4);
   const portable=version=>({format:'dmf-canvas-portable',version,nodes:[{id:'s1',data:shape()}]});
   assert.equal(validatePortableDocument(portable(3)).version,3);
-  for(const version of [1,2,4])assert.throws(()=>validatePortableDocument(portable(version)),TypeError);
+  for(const version of [1,2,5])assert.throws(()=>validatePortableDocument(portable(version)),TypeError);
 });
 
 test('shape-free content keeps its existing versions',()=>{

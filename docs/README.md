@@ -47,6 +47,7 @@ No files were moved or replaced. Historical portfolio-only references are record
 - [architecture/EDITOR-STATE.md](architecture/EDITOR-STATE.md)
 - [architecture/FRONTEND-ADAPTER-SPEC.md](architecture/FRONTEND-ADAPTER-SPEC.md)
 - [architecture/IMPORTER-SPEC.md](architecture/IMPORTER-SPEC.md)
+- [architecture/PORTABLE-IDENTITY-RFC.md](architecture/PORTABLE-IDENTITY-RFC.md)
 - [architecture/INTERACTION-SPEC.md](architecture/INTERACTION-SPEC.md)
 - [architecture/VIEWER-EMBED-SPEC.md](architecture/VIEWER-EMBED-SPEC.md)
 - [architecture/decisions/README.md](architecture/decisions/README.md)
