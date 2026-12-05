@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {CanvasEmbed} from './CanvasEmbed.jsx';
 import 'dmf-canvas/canvas.css';
 import 'dmf-canvas/toolbar.css';
+import 'dmf-canvas/rulers.css';
 import './lib/custom-host.css';
 import './style.css';
 
