@@ -53,6 +53,6 @@ Rulers ship as a new entrypoint, `dmf-canvas/rulers`, with a `createCanvasRulers
 ## Delivery
 
 1. **Done:** approval, as recorded in the decisions above.
-2. **Partly done:** `dmf-canvas/rulers` is built and has unit and type tests, including the no-mount import check and host validation. The browser suite for ticks at several zoom levels, pass-through pointers, the camera-off case and RTL is not written yet.
-3. **Partly done:** the configurator has a per-preview Rulers (View) checkbox. The custom host is not wired.
-4. **Partly done:** package files, types, API docs and changelog are updated. The compatibility note (no format change) is not yet in `docs/COMPATIBILITY.md`.
+2. **Partly done:** `dmf-canvas/rulers` has unit and type tests, including the no-mount import check and host validation. The browser suite (`npm run test:rulers:browser`, 8 checks on `tests/fixtures/rulers.html`) covers mounting and labels, pass-through pointers, the selection span, snap marks during a real drag, camera off and on, RTL, the no-mount import and destroy. It does not check ticks at several zoom levels, because ticks do not follow zoom in this version.
+3. **Done:** the configurator has a per-preview Rulers (View) checkbox, and the shared custom host has one per consumer. The Astro, React and Vue examples import `dmf-canvas/rulers.css`.
+4. **Done:** package files, types, API docs, changelog and the compatibility note (no format change, in `docs/COMPATIBILITY.md`) are updated.
