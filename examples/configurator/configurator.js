@@ -1,4 +1,5 @@
 import {canvasToolNames} from 'dmf-canvas';
+import {createCanvasRulers} from 'dmf-canvas/rulers';
 import {mountEmbed,normalizeConfig} from './canvas-embed.js';
 import {generateFiles} from './generate.js';
 const form=document.getElementById('settings'),error=document.getElementById('settings-error'),format=document.getElementById('format'),file=document.getElementById('file'),code=document.getElementById('code'),status=document.getElementById('code-status');
@@ -14,8 +15,18 @@ function renderCode(){
  document.getElementById('setup').textContent=format.value==='html'?'Serve this folder over HTTP with node_modules available at ./node_modules/. Opening index.html directly will not load ES modules.':'Place these files together in your '+({astro:'Astro',react:'React',vue:'Vue'}[format.value])+' app, import CanvasEmbed and render it. The host handles mount, unmount and page lifecycle cleanup.';
  status.textContent='Code for preview '+active+'. Copy each file to use this example.';
 }
+// Rulers are a View option of the configurator, not an embed setting: each preview owns one, rebuilt when its canvas remounts.
+const rulerView={A:false,B:false},rulers={A:null,B:null};
+function syncRulers(){
+ for(const [name,preview]of Object.entries(previews)){
+  const canvas=preview.canvas,host=preview.root?.querySelector('[data-host]'),current=rulers[name];
+  if(current&&(!rulerView[name]||current.canvas!==canvas)){current.rulers.destroy();rulers[name]=null;}
+  if(rulerView[name]&&!rulers[name]&&canvas&&host)rulers[name]={canvas,rulers:createCanvasRulers(host,{canvas})};
+ }
+}
 function renderSettings(){
- const c=previews[active].getConfig();form.elements.readOnly.checked=c.readOnly;form.elements.camera.checked=c.camera;form.elements.theme.value=c.theme;form.elements.width.value=c.width;form.elements.height.value=c.height;for(const input of form.querySelectorAll('[data-tool]'))input.checked=c.tools[input.dataset.tool];error.textContent='';for(const field of [form.elements.width,form.elements.height])field.removeAttribute('aria-invalid');
+ const c=previews[active].getConfig();form.elements.readOnly.checked=c.readOnly;form.elements.camera.checked=c.camera;form.elements.rulers.checked=rulerView[active];form.elements.theme.value=c.theme;form.elements.width.value=c.width;form.elements.height.value=c.height;for(const input of form.querySelectorAll('[data-tool]'))input.checked=c.tools[input.dataset.tool];error.textContent='';for(const field of [form.elements.width,form.elements.height])field.removeAttribute('aria-invalid');
+ syncRulers();
  document.getElementById('settings-title').textContent='Preview '+active+' settings';for(const button of document.querySelectorAll('[data-preview-select]'))button.setAttribute('aria-pressed',String(button.dataset.previewSelect===active));
  for(const [name,preview]of Object.entries(previews)){const c=preview.getConfig();document.querySelector('[data-preview-summary='+name+']').textContent=(c.readOnly?'Read-only':'Editable')+(c.camera?' · zoom and pan':'')+' · '+c.width+' × '+c.height+' px maximum';}
  renderCode();
@@ -23,6 +34,7 @@ function renderSettings(){
 form.addEventListener('submit',event=>event.preventDefault());
 form.addEventListener('change',event=>{
  const previous=previews[active].getConfig(),field=event.target;let patch;
+ if(field.name==='rulers'){rulerView[active]=field.checked;renderSettings();return;}
  if(field.dataset.tool)patch={tools:{...previous.tools,[field.dataset.tool]:field.checked}};
  else if(field.name==='readOnly')patch={readOnly:field.checked};
  else if(field.name==='camera')patch={camera:field.checked};
@@ -42,4 +54,4 @@ renderSettings();
 try{const names=['canvas-embed.js','canvas-embed.css','image-controls.js','canvas-export-renderer.js'];sources=Object.fromEntries(await Promise.all(names.map(async name=>{const response=await fetch('./'+name);if(!response.ok)throw new Error('Source unavailable');return [name,await response.text()];})));if(alive)renderCode();}catch{status.textContent='Example files could not be loaded. Reload to try again.';}
 window.addEventListener('pagehide',()=>{copyGeneration++;release();});
 // Bounded fixture access for integration checks; no core globals or storage.
-Object.defineProperty(document.querySelector('main'),'configurator',{value:Object.freeze({previews,get active(){return active;},get files(){return {...files};},dispose(){if(!alive)return;alive=false;copyGeneration++;release();for(const preview of Object.values(previews))preview.dispose();}})});
+Object.defineProperty(document.querySelector('main'),'configurator',{value:Object.freeze({previews,get active(){return active;},get files(){return {...files};},dispose(){if(!alive)return;alive=false;copyGeneration++;release();for(const name of Object.keys(rulers)){rulers[name]?.rulers.destroy();rulers[name]=null;}for(const preview of Object.values(previews))preview.dispose();}})});

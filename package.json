@@ -53,7 +53,12 @@
     "./export": {
       "types": "./export.d.ts",
       "import": "./export.js"
-    }
+    },
+    "./rulers": {
+      "types": "./rulers.d.ts",
+      "import": "./rulers.js"
+    },
+    "./rulers.css": "./css/canvas-rulers.css"
   },
   "files": [
     "index.js",
@@ -87,7 +92,9 @@
     "documents.js",
     "documents.d.ts",
     "export.js",
-    "export.d.ts"
+    "export.d.ts",
+    "rulers.js",
+    "rulers.d.ts"
   ],
   "scripts": {
     "start": "node server.mjs",

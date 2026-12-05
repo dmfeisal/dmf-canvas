@@ -36,7 +36,7 @@ canvas.execute('move');
 canvas.execute('undo','blue');
 // @ts-expect-error unsupported tool
 canvas.configure({tools:{highlighter:true}});
-canvas.configure({snapping:{grid:true}});canvas.configure({labels:false});canvas.configure({rulers:true});{const rulers:boolean=canvas.getState().settings.rulers;void rulers;}{const shown:boolean=canvas.getState().settings.labels;void shown;}{const snap:boolean=canvas.getState().settings.snapping.align;void snap;}
+canvas.configure({snapping:{grid:true}});canvas.configure({labels:false});{const shown:boolean=canvas.getState().settings.labels;void shown;}{const snap:boolean=canvas.getState().settings.snapping.align;void snap;}
 // @ts-expect-error snapping keys are align and grid
 canvas.configure({snapping:{magnet:true}});
 const camera=createCanvas(host,{camera:{world:element,maxScale:2}});
@@ -104,3 +104,9 @@ canvas.execute('erase','all');
 createCanvasFullscreen(host,{onChange:true});
 {const exporter=createCanvasExport(canvas,{host,render:req=>new Blob([],{type:'image/png'})});void exporter.exportPng({scope:'visible',scale:2}).then(result=>{const size:number=result.width;void size;});const busy:boolean=exporter.isBusy();void busy;// @ts-expect-error export scope is selection or visible
 exporter.exportPng({scope:'pdf'});exporter.dispose();const plan=planExport({width:100,height:50,scale:2});const reduced:boolean=plan.reduced;void reduced;const maxSide:number=exportLimits.maxSide;void maxSide;}
+import {createCanvasRulers,type CanvasRulers} from 'dmf-canvas/rulers';
+{const rulers:CanvasRulers=createCanvasRulers(host,{canvas});rulers.destroy();}
+{const guides=canvas.getGuides();const selection:number|null=guides.selection?guides.selection.left:null;const snapX:number|null=guides.snap.x;void selection;void snapX;}
+{const off=canvas.subscribeGuides(guides=>{const bottom:number|undefined=guides.selection?.bottom;void bottom;});off();}
+// @ts-expect-error guide state is read-only
+canvas.getGuides().snap.x=4;

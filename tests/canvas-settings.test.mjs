@@ -21,12 +21,6 @@ test('snapping defaults to Align on and Grid off, merges partially and rejects u
  for(const snapping of [null,[],true,{magnet:true},{align:'yes'},{grid:1}])assert.throws(()=>resolveSettings({snapping}),TypeError,JSON.stringify(snapping));
 });
 
-test('rulers default off, persist across other patches and must be boolean',()=>{
- const defaults=resolveSettings();assert.equal(defaults.rulers,false);
- const on=resolveSettings({rulers:true},defaults);assert.equal(on.rulers,true);
- assert.equal(resolveSettings({labels:false},on).rulers,true,'Other patches keep rulers');
- for(const rulers of ['yes',1,null])assert.throws(()=>resolveSettings({rulers}),TypeError,String(rulers));
-});
 test('selection labels default on, persist across other patches and must be boolean',()=>{
  const defaults=resolveSettings();assert.equal(defaults.labels,true);
  const off=resolveSettings({labels:false},defaults);assert.equal(off.labels,false);
