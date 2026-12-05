@@ -5,6 +5,17 @@
 - The shared custom host (`examples/shared/custom-host.js`) has an **Export PNG** button. It uses `dmf-canvas/export` with a copy of the example renderer, so the framework and Astro fixtures that copy that one file keep working. Example code only; the package is unchanged.
 - The configurator's preview has an **Export PNG** action in More › Board. It exports the selection, or the visible canvas when nothing is selected, at 2×, through `dmf-canvas/export` and an example renderer (`examples/configurator/canvas-export-renderer.js`) that draws the host through an SVG foreignObject. The example renderer embeds the page's stylesheets, but not fonts or images loaded from other origins, so the PNG can differ from the screen for those. Generated code includes the renderer as a fifth file, and the configurator's import map includes `dmf-canvas/export`.
 
+## 0.8.0-alpha.1 (prepared 5 December 2026, private, experimental)
+
+Starts the rulers work from [editing precision](docs/prd/EDITING-PRECISION.md): opt-in top and left rulers for the canvas, with the selection and snapping shown on them.
+
+- Add a `rulers` setting (default `false`) to `createCanvas` and `configure()`. When on, a 20px ruler runs along the host's top and left edges in screen pixels, from the host's top-left, with labels every 100px.
+- While an object or selection is selected, the rulers mark its span, and a pointer drag that snaps to an object edge, centre or grid line marks that line on both rulers.
+- The rulers are pointer-inert and `aria-hidden`, and they sit beneath the labels and guides. They add no saved data, history or change events.
+- The settings and types accept `rulers` and reject non-boolean values.
+
+Migration: none. Hosts that do not set `rulers` render exactly as before. dmf-web's vendored archive is not updated by this version.
+
 ## 0.7.0 (prepared 14 November 2026, private)## 0.7.0 (prepared 14 November 2026, private)
 
 Completes [dmf-web parity](docs/prd/DMF-WEB-PARITY.md) phase 4, [styling and export](docs/prd/STYLING-EXPORT.md). Promotes 0.7.0-alpha.2 with no runtime change; the alpha entries below hold the details.

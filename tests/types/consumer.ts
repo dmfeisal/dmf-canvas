@@ -36,7 +36,7 @@ canvas.execute('move');
 canvas.execute('undo','blue');
 // @ts-expect-error unsupported tool
 canvas.configure({tools:{highlighter:true}});
-canvas.configure({snapping:{grid:true}});canvas.configure({labels:false});{const shown:boolean=canvas.getState().settings.labels;void shown;}{const snap:boolean=canvas.getState().settings.snapping.align;void snap;}
+canvas.configure({snapping:{grid:true}});canvas.configure({labels:false});canvas.configure({rulers:true});{const rulers:boolean=canvas.getState().settings.rulers;void rulers;}{const shown:boolean=canvas.getState().settings.labels;void shown;}{const snap:boolean=canvas.getState().settings.snapping.align;void snap;}
 // @ts-expect-error snapping keys are align and grid
 canvas.configure({snapping:{magnet:true}});
 const camera=createCanvas(host,{camera:{world:element,maxScale:2}});

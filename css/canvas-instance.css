@@ -100,6 +100,32 @@
 /* Flipped inside the selection when the outside position would leave the host. */
 .canvas-instance-label--name[data-canvas-instance-inside] { transform:translateY(4px); }
 .canvas-instance-label--size[data-canvas-instance-inside] { transform:translate(-50%,calc(-100% - 4px)); }
+/* Rulers (opt-in, 0.8.0-alpha.1): 20px rulers along the host's top and left edges in screen pixels, 0 at the host's
+   padding-box corner. Ticks are gradients; the selection span and snap marks sit above them. Pointer-inert and aria-hidden;
+   paper, line, ink and selection colours fall back through the same chain as the labels and guides. */
+.canvas-instance-rulers { position:absolute; inset:0; z-index:102; margin:0; pointer-events:none; }
+.canvas-instance-rulers[hidden] { display:none; }
+.canvas-instance-ruler-corner, .canvas-instance-ruler { position:absolute; box-sizing:border-box; margin:0; overflow:hidden; background:var(--canvas-embed-toolbar,var(--dmf-color-paper-canvas,var(--background,Canvas))); }
+.canvas-instance-ruler-corner { z-index:1; left:0; top:0; width:20px; height:20px; border-right:1px solid var(--dmf-color-line,var(--border,GrayText)); border-bottom:1px solid var(--dmf-color-line,var(--border,GrayText)); }
+.canvas-instance-ruler--x { left:0; right:0; top:0; height:20px; border-bottom:1px solid var(--dmf-color-line,var(--border,GrayText));
+  --canvas-instance-ruler-ink:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 35%,transparent);
+  background-image:linear-gradient(to right,var(--canvas-instance-ruler-ink) 1px,transparent 1px),linear-gradient(to right,var(--canvas-instance-ruler-ink) 1px,transparent 1px),linear-gradient(to right,var(--canvas-instance-ruler-ink) 1px,transparent 1px);
+  background-size:10px 4px,50px 8px,100px 14px; background-position:0 100%,0 100%,0 100%; background-repeat:repeat-x; }
+.canvas-instance-ruler--y { left:0; top:0; bottom:0; width:20px; border-right:1px solid var(--dmf-color-line,var(--border,GrayText));
+  --canvas-instance-ruler-ink:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 35%,transparent);
+  background-image:linear-gradient(to bottom,var(--canvas-instance-ruler-ink) 1px,transparent 1px),linear-gradient(to bottom,var(--canvas-instance-ruler-ink) 1px,transparent 1px),linear-gradient(to bottom,var(--canvas-instance-ruler-ink) 1px,transparent 1px);
+  background-size:4px 10px,8px 50px,14px 100px; background-position:100% 0,100% 0,100% 0; background-repeat:repeat-y; }
+.canvas-instance-ruler-labels { position:absolute; inset:0; }
+.canvas-instance-ruler-label { position:absolute; white-space:nowrap; color:color-mix(in srgb,var(--dmf-color-text,var(--foreground,CanvasText)) 55%,transparent); font:500 9px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.canvas-instance-ruler--x .canvas-instance-ruler-label { top:3px; transform:translateX(3px); }
+.canvas-instance-ruler--y .canvas-instance-ruler-label { left:2px; writing-mode:vertical-rl; transform:translateY(-100%) rotate(180deg); }
+.canvas-instance-ruler-span { position:absolute; background:color-mix(in srgb,var(--dmf-color-canvas-selection,var(--primary,Highlight)) 16%,transparent); }
+.canvas-instance-ruler-span[hidden], .canvas-instance-ruler-mark[hidden] { display:none; }
+.canvas-instance-ruler--x .canvas-instance-ruler-span { top:0; bottom:0; }
+.canvas-instance-ruler--y .canvas-instance-ruler-span { left:0; right:0; }
+.canvas-instance-ruler-mark { position:absolute; background:var(--dmf-color-canvas-selection,var(--primary,Highlight)); }
+.canvas-instance-ruler--x .canvas-instance-ruler-mark { top:0; bottom:0; width:1px; }
+.canvas-instance-ruler--y .canvas-instance-ruler-mark { left:0; right:0; height:1px; }
 /* Snapping guides (docs/prd/EDITING-PRECISION.md): pointer-inert overlays inside the host, above objects (z-index 1-50)
    and the marquee. Alignment lines use the selection colour; gap guides use a fixed pink with a white label (4.8:1). */
 .canvas-instance-guide, .canvas-instance-gap { position:absolute; z-index:104; box-sizing:border-box; margin:0; pointer-events:none; }
