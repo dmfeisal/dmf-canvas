@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Rulers fixture</title>
+<link rel="stylesheet" href="/css/canvas-instance.css">
+<link rel="stylesheet" href="/css/canvas-rulers.css">
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; }
+  #host { position: relative; width: 800px; height: 500px; margin: 40px; overflow: hidden; border: 1px solid #888; }
+  #world { position: absolute; inset: 0; }
+  #text { position: absolute; left: 100px; top: 100px; margin: 0; }
+</style>
+<!-- Rulers browser suite fixture (docs/prd/RULERS.md): a host with one Text and one Rectangle. ?camera=1 gives a camera host; ?rulers=0 mounts no rulers. -->
+<div id="host" aria-label="Rulers canvas"><div id="world"><p id="text">Rulers text</p></div></div>
+<script type="module">
+  import {createCanvas} from '/index.js';
+  import {createTextOwner, createShape, canvasDocuments} from '/owners.js';
+  import {createObjectClipboard} from '/clipboard.js';
+  import {createCanvasRulers} from '/rulers.js';
+  const params = new URLSearchParams(location.search);
+  const camera = params.get('camera') === '1';
+  const host = document.getElementById('host'), world = document.getElementById('world'), text = document.getElementById('text');
+  if (!camera) { host.append(text); world.remove(); }
+  const place = camera ? world : host;
+  const canvas = createCanvas(host, {documents: canvasDocuments, clipboard: createObjectClipboard(), ...(camera ? {camera: {world}} : {})});
+  canvas.register(text, createTextOwner(text, place));
+  const rect = createShape(place, {shape: 'rectangle', ink: 'primary', strokeWidth: 2, fill: 'none', corners: 'sharp'}, {left: 400, top: 250, width: 120, height: 80});
+  rect.element.id = 'rect';
+  canvas.register(rect.element, rect.owner, {created: true});
+  const rulers = params.get('rulers') === '0' ? null : createCanvasRulers(host, {canvas});
+  window.rulersFixture = {canvas, host, rect: rect.element, rulers, camera};
+</script>
+</html>
