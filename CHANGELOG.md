@@ -16,7 +16,7 @@ Starts the rulers work from [rulers](docs/prd/RULERS.md): an opt-in `dmf-canvas/
 - The rulers mark the selection span and any snapped line from `canvas.getGuides()`. They follow `canvas.subscribeGuides(listener)` and redraw on host resize.
 - Canvas gains `getGuides()` and `subscribeGuides(listener)`. Both are read-only: the returned state is frozen. `getGuides()` reads the current state; `subscribeGuides()` calls back only on changes, with no initial call.
 - Import `dmf-canvas/rulers.css` for the ruler styles. The rulers are pointer-inert and `aria-hidden`.
-- The configurator example has a Rulers (View) checkbox per preview. It is an example option, not a `configure()` setting.
+- The configurator example has a Rulers (View) checkbox per preview. It is an example option, not a `configure()` setting. Alt+Shift+R toggles it for the active preview (the configurator and the shared custom host). The shortcut is example code only and is not part of the package.
 
 Known limits in this version: tick spacing does not change with zoom or pan, because the rulers are in screen pixels. The selection span and snap marks go beyond the PRD's tick-only scope. Migration: none. Hosts that do not import `dmf-canvas/rulers` render exactly as before, and the board, clipboard and portable document formats are unchanged. dmf-web's vendored archive is not updated by this version.
 

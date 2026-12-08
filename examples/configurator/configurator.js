@@ -32,6 +32,12 @@ function renderSettings(){
  renderCode();
 }
 form.addEventListener('submit',event=>event.preventDefault());
+// Alt+Shift+R toggles Rulers for the active preview. Matched by key code so macOS Option does not change the letter; typing fields keep their own keys.
+document.addEventListener('keydown',event=>{
+ if(!event.altKey||!event.shiftKey||event.ctrlKey||event.metaKey||event.repeat||event.code!=='KeyR')return;
+ if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement||event.target instanceof HTMLSelectElement||event.target.isContentEditable)return;
+ event.preventDefault();rulerView[active]=!rulerView[active];renderSettings();
+});
 form.addEventListener('change',event=>{
  const previous=previews[active].getConfig(),field=event.target;let patch;
  if(field.name==='rulers'){rulerView[active]=field.checked;renderSettings();return;}

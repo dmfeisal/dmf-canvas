@@ -5,6 +5,12 @@ await page.cdp('Emulation.setFocusEmulationEnabled',{enabled:true});await page.c
 await check('two previews start with independent policies and all supported tools',async()=>{
  assert(await page.evaluate(()=>{const {previews}=document.querySelector('main').configurator;return previews.A.canvas.getState().objects===1&&previews.B.canvas.getState().objects===1&&!previews.A.getConfig().readOnly&&previews.B.getConfig().readOnly&&document.querySelectorAll('#tools input').length===15&&document.querySelectorAll('[data-canvas-instance-status]').length===2&&!window.DMFCanvasTools&&!localStorage.length;}),'Initial isolation or policy failed');
 });
+await check('Alt+Shift+R toggles Rulers for the active preview only',async()=>{
+ await page.click('[data-preview-select=A]');await page.focus('[data-preview=A] [data-original]');await page.keyboard.press('Alt+Shift+R');
+ assert(await page.evaluate(()=>document.querySelector('input[name=rulers]').checked&&!!document.querySelector('[data-preview=A] .canvas-rulers')&&!document.querySelector('[data-preview=B] .canvas-rulers')),'Shortcut did not show rulers on preview A');
+ await page.focus('[data-preview=A] [data-original]');await page.keyboard.press('Alt+Shift+R');
+ assert(await page.evaluate(()=>!document.querySelector('input[name=rulers]').checked&&!document.querySelector('[data-preview=A] .canvas-rulers')),'Shortcut did not hide rulers again');
+});
 await check('manual inherited and system themes remain scoped',async()=>{
  await page.selectOption('select[name=theme]','dark');assert(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-preview=A] [data-host]')).backgroundColor==='rgb(24, 24, 27)'),'Dark theme failed');
  await page.selectOption('select[name=theme]','light');assert(await page.evaluate(()=>getComputedStyle(document.querySelector('[data-preview=A] [data-host]')).backgroundColor==='rgb(255, 255, 255)'),'Light theme failed');
