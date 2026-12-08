@@ -1,13 +1,15 @@
 // Optional rulers (docs/prd/RULERS.md): a top and a left ruler over a canvas host, in screen pixels from the host's
 // padding-box top-left. They read the canvas's guide state (selection box and snapped lines) and never change objects.
 // Dragging out of a ruler creates a red guide line; dragging a guide moves it; dropping a guide back on its ruler removes
-// it. Guide lines are passed to the canvas with setGuideLines, so objects snap to them. They are visit-local and never
-// saved. Nothing mounts until createCanvasRulers is called. Destroy removes the rulers, their guides and their observer.
-const SIZE = 20, LABEL_STEP = 100, MAX_LINES = 50;
+// it. Keyboard users can focus a ruler and press Enter or Space to add a guide at the middle of the host, then move it with
+// the arrow keys (Shift for 10px) and remove it with Delete or Backspace. Guide lines are passed to the canvas with
+// setGuideLines, so objects snap to them. They are visit-local and never saved. Nothing mounts until createCanvasRulers is
+// called. Destroy removes the rulers, their guides and their observer.
+const SIZE = 20, LABEL_STEP = 100, MAX_LINES = 50, NUDGE = 1, NUDGE_LARGE = 10;
 
 const markup = '<i class="canvas-rulers-corner"></i>'
-  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--x"><span class="canvas-rulers-span" hidden></span><span class="canvas-rulers-mark" hidden></span><div class="canvas-rulers-labels"></div></div>'
-  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--y"><span class="canvas-rulers-span" hidden></span><span class="canvas-rulers-mark" hidden></span><div class="canvas-rulers-labels"></div></div>'
+  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--x" role="button" tabindex="0" aria-label="Add a horizontal guide from the top ruler"><span class="canvas-rulers-span" hidden aria-hidden="true"></span><span class="canvas-rulers-mark" hidden aria-hidden="true"></span><div class="canvas-rulers-labels" aria-hidden="true"></div></div>'
+  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--y" role="button" tabindex="0" aria-label="Add a vertical guide from the left ruler"><span class="canvas-rulers-span" hidden aria-hidden="true"></span><span class="canvas-rulers-mark" hidden aria-hidden="true"></span><div class="canvas-rulers-labels" aria-hidden="true"></div></div>'
   + '<div class="canvas-rulers-guides"></div>';
 
 export function createCanvasRulers(host, { canvas } = {}) {
@@ -19,7 +21,6 @@ export function createCanvasRulers(host, { canvas } = {}) {
   const doc = host.ownerDocument;
   const node = doc.createElement('div');
   node.className = 'canvas-rulers';
-  node.setAttribute('aria-hidden', 'true');
   node.innerHTML = markup;
   host.append(node);
   const axes = {
@@ -75,14 +76,22 @@ export function createCanvasRulers(host, { canvas } = {}) {
   const layer = node.querySelector('.canvas-rulers-guides');
   let drag = null;
   let open = true;
+  const stripFor = axis => (axis === 'y' ? axes.x.ruler : axes.y.ruler);
+  const limitFor = axis => (axis === 'x' ? host.clientWidth : host.clientHeight);
   function place(line) {
     if (line.axis === 'x') line.node.style.left = line.value + 'px';
     else line.node.style.top = line.value + 'px';
+    line.node.setAttribute('aria-valuenow', String(Math.round(line.value)));
+    line.node.setAttribute('aria-label', (line.axis === 'x' ? 'Vertical' : 'Horizontal') + ' guide at ' + Math.round(line.value) + ' pixels');
   }
   function createLine(axis) {
     const element = doc.createElement('div');
     element.className = 'canvas-rulers-guide canvas-rulers-guide--' + (axis === 'x' ? 'vertical' : 'horizontal');
-    element.setAttribute('aria-hidden', 'true');
+    element.setAttribute('role', 'separator');
+    element.setAttribute('aria-orientation', axis === 'x' ? 'vertical' : 'horizontal');
+    element.setAttribute('aria-valuemin', '0');
+    element.setAttribute('aria-valuemax', String(limitFor(axis)));
+    element.tabIndex = 0;
     const line = { axis, value: 0, node: element };
     byNode.set(element, line);
     lines[axis].push(line);
@@ -114,8 +123,7 @@ export function createCanvasRulers(host, { canvas } = {}) {
   function moveTo(event) {
     const { line } = drag;
     const point = pointerIn(event);
-    const limit = line.axis === 'x' ? host.clientWidth : host.clientHeight;
-    line.value = Math.min(Math.max(line.axis === 'x' ? point.x : point.y, 0), limit);
+    line.value = Math.min(Math.max(line.axis === 'x' ? point.x : point.y, 0), limitFor(line.axis));
     place(line);
   }
   function onPointerDown(event) {
@@ -145,10 +153,50 @@ export function createCanvasRulers(host, { canvas } = {}) {
     if (overRuler(line.axis, pointerIn(event))) removeLine(line);
     publish();
   }
+
+  // Keyboard: Enter or Space on a ruler adds a guide at the middle of the host; arrows move a focused guide along its
+  // axis; Delete or Backspace removes it and returns focus to its ruler. Keys handled here stop at the rulers so they never
+  // nudge objects or trigger canvas shortcuts. Other keys pass through, so Tab still moves focus.
+  function onKeyDown(event) {
+    if (!open || event.defaultPrevented) return;
+    const line = byNode.get(event.target) ?? null;
+    if (line) {
+      event.stopPropagation();
+      const along = line.axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+      const direction = along.indexOf(event.key);
+      if (direction !== -1) {
+        event.preventDefault();
+        const step = event.shiftKey ? NUDGE_LARGE : NUDGE;
+        line.value = Math.min(Math.max(line.value + (direction === 0 ? -step : step), 0), limitFor(line.axis));
+        place(line);
+        publish();
+      } else if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        const strip = stripFor(line.axis);
+        removeLine(line);
+        publish();
+        strip.focus();
+      }
+      return;
+    }
+    const strip = event.target.closest?.('.canvas-rulers-ruler');
+    if (strip && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const axis = strip === axes.x.ruler ? 'y' : 'x';
+      if (lines[axis].length >= MAX_LINES) return;
+      const created = createLine(axis);
+      created.value = Math.round(limitFor(axis) / 2);
+      place(created);
+      publish();
+      created.node.focus();
+    }
+  }
   node.addEventListener('pointerdown', onPointerDown);
   node.addEventListener('pointermove', onPointerMove);
   node.addEventListener('pointerup', onPointerEnd);
   node.addEventListener('pointercancel', onPointerEnd);
+  node.addEventListener('keydown', onKeyDown);
 
   // Labels and the selection span follow the canvas. Snapping reads the guide lines when a drag starts.
   const unsubscribe = canvas.subscribeGuides(guides => { if (open) render(guides); });
@@ -178,6 +226,7 @@ export function createCanvasRulers(host, { canvas } = {}) {
       node.removeEventListener('pointermove', onPointerMove);
       node.removeEventListener('pointerup', onPointerEnd);
       node.removeEventListener('pointercancel', onPointerEnd);
+      node.removeEventListener('keydown', onKeyDown);
       node.remove();
     },
   });
