@@ -27,12 +27,45 @@ await check('rulers mount inside the host with labels every 100px',async()=>{
  assert(await page.evaluate(()=>document.querySelector('.canvas-rulers').parentElement===window.rulersFixture.host),'Rulers are not mounted in the host');
 });
 
-await check('rulers are pointer-inert and hidden from assistive technology',async()=>{
- const info=await page.evaluate(()=>{const r=document.querySelector('.canvas-rulers');return {pointer:getComputedStyle(r).pointerEvents,hidden:r.getAttribute('aria-hidden')};});
- assert(info.pointer==='none'&&info.hidden==='true','Rulers pointer-events '+info.pointer+', aria-hidden '+info.hidden);
+await check('rulers are hidden from assistive technology and only the strips take pointers',async()=>{
+ const info=await page.evaluate(()=>{const r=document.querySelector('.canvas-rulers'),s=document.querySelector('.canvas-rulers-ruler--x');return {container:getComputedStyle(r).pointerEvents,strip:getComputedStyle(s).pointerEvents,hidden:r.getAttribute('aria-hidden')};});
+ assert(info.container==='none'&&info.strip==='auto'&&info.hidden==='true','Rulers pointer-events '+JSON.stringify(info));
  const host=await hostBox();
- const hit=await page.evaluate(([x,y])=>{const el=document.elementFromPoint(x,y);return el?.closest('.canvas-rulers')?'ruler':(el?.tagName??'none');},[host.x+300,host.y+5]);
- assert(hit!=='ruler','A pointer over the top ruler hit the ruler');
+ const hitAt=(x,y)=>page.evaluate(([x,y])=>{const el=document.elementFromPoint(x,y);return el?.closest('.canvas-rulers-ruler')?'strip':(el?.tagName??'none');},[x,y]);
+ assert(await hitAt(host.x+300,host.y+5)==='strip','The top ruler strip does not take pointers');
+ assert(await hitAt(host.x+300,host.y+100)!=='strip','A strip covers the canvas below the top ruler');
+});
+
+await check('dragging out of the top ruler draws a red guide that the object snaps to',async()=>{
+ await open();
+ const host=await hostBox();
+ await page.mouse.move(host.x+300,host.y+5);await page.mouse.down();
+ await page.mouse.move(host.x+300,host.y+100,{steps:4});await page.mouse.move(host.x+300,host.y+200,{steps:4});await page.mouse.up();
+ const guide=await page.evaluate(()=>{const g=document.querySelectorAll('.canvas-rulers-guide--horizontal');return {count:g.length,color:g[0]?getComputedStyle(g[0]).backgroundColor:null,top:g[0]?parseFloat(g[0].style.top):null};});
+ assert(guide.count===1&&guide.color==='rgb(217, 45, 32)'&&near(guide.top,200,1),'Guide after drag: '+JSON.stringify(guide));
+ // The rectangle's top edge starts 3px below the guide, inside the 6px snap distance, so it lands on the guide.
+ const rect=await boxOf('#rect');
+ const dy=(host.y+203)-rect.top;
+ const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+ await page.mouse.move(cx,cy);await page.mouse.down();
+ await page.mouse.move(cx,cy+dy/2,{steps:3});await page.mouse.move(cx,cy+dy,{steps:3});await page.mouse.up();
+ const after=await boxOf('#rect');
+ assert(near(after.top,host.y+200,1.5),'Rectangle top '+(after.top-host.y)+' did not snap to the guide at 200');
+});
+
+await check('dropping a guide back on its ruler removes it, and clearGuides removes them all',async()=>{
+ await open();
+ const host=await hostBox();
+ await page.mouse.move(host.x+5,host.y+200);await page.mouse.down();
+ await page.mouse.move(host.x+150,host.y+200,{steps:4});await page.mouse.up();
+ assert((await page.evaluate(()=>document.querySelectorAll('.canvas-rulers-guide--vertical').length))===1,'The left ruler did not create a vertical guide');
+ await page.mouse.move(host.x+150,host.y+200);await page.mouse.down();
+ await page.mouse.move(host.x+5,host.y+200,{steps:4});await page.mouse.up();
+ assert((await page.evaluate(()=>document.querySelectorAll('.canvas-rulers-guide').length))===0,'Dropping the guide on the ruler did not remove it');
+ await page.mouse.move(host.x+300,host.y+5);await page.mouse.down();
+ await page.mouse.move(host.x+300,host.y+120,{steps:3});await page.mouse.up();
+ await page.evaluate(()=>window.rulersFixture.rulers.clearGuides());
+ assert((await page.evaluate(()=>document.querySelectorAll('.canvas-rulers-guide').length))===0,'clearGuides left guide lines');
 });
 
 await check('the selection span follows the selected object on both rulers',async()=>{

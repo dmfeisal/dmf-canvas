@@ -27,7 +27,7 @@ Optional rulers along the top and left edges of a Canvas host. They show a scale
 
 - **Edges:** one horizontal ruler along the top and one vertical ruler along the left. Each is a fixed-size strip that sits over the host edge and does not reflow the canvas.
 - **Ticks:** major ticks at round steps (for example 10, 50, 100, 500 px) chosen from the current zoom so labels never overlap. Minor ticks sit between majors.
-- **Pointer:** the rulers are read-only. They never start a drag, create an object or change the camera. Pointer events pass through to the canvas.
+- **Pointer:** only the two strips take pointers. A drag from the top ruler draws a red horizontal guide, and a drag from the left ruler draws a red vertical one. Dragging a guide moves it, and dropping it back over its ruler removes it. Everywhere else, pointer events pass through to the canvas. Rulers never create an object or change the camera. (Changed in 0.8.0-alpha.2; see decision 6.)
 - **Camera changes:** the ticks update on every camera change, using the same screen-to-world mapping as [navigation](NAVIGATION.md). They are redrawn at most once per frame.
 - **Resize:** the rulers follow the host's size, and a resize redraws them.
 
@@ -49,6 +49,7 @@ Rulers ship as a new entrypoint, `dmf-canvas/rulers`, with a `createCanvasRulers
 3. **Shipping: prerelease `0.8.0-alpha.1`. Accepted.**
 4. **Added beyond this PRD: selection span and snap marks.** Shipped through `getGuides()`/`subscribeGuides()`. They are read-only and never saved.
 5. **Not shipped: ticks that follow zoom and pan.** Screen-pixel ticks do not change with the camera, so the "follow pan and zoom" and "chosen from the current zoom" behaviour above is deferred. The `camera` option is also omitted. Both need a follow-up decision before the next release.
+6. **Guides from the rulers (0.8.0-alpha.2).** Dragging out of a ruler draws a red guide line, and objects snap to it during pointer drags when align snapping is on. Guides are host-local screen pixels, so they stay put while the camera moves, matching the rulers' screen-pixel units. They are visit-local and never saved. This changes the earlier "read-only, pointer-through" decision: the strips now take pointers, so a 20px band along the top and left edges no longer reaches the canvas. Keyboard creation and movement of guides are not part of this version.
 
 ## Delivery
 
