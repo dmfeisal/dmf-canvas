@@ -27,9 +27,9 @@ await check('rulers mount inside the host with labels every 100px',async()=>{
  assert(await page.evaluate(()=>document.querySelector('.canvas-rulers').parentElement===window.rulersFixture.host),'Rulers are not mounted in the host');
 });
 
-await check('rulers are hidden from assistive technology and only the strips take pointers',async()=>{
- const info=await page.evaluate(()=>{const r=document.querySelector('.canvas-rulers'),s=document.querySelector('.canvas-rulers-ruler--x');return {container:getComputedStyle(r).pointerEvents,strip:getComputedStyle(s).pointerEvents,hidden:r.getAttribute('aria-hidden')};});
- assert(info.container==='none'&&info.strip==='auto'&&info.hidden==='true','Rulers pointer-events '+JSON.stringify(info));
+await check('the strips are named buttons, labels are hidden, and only the strips take pointers',async()=>{
+ const info=await page.evaluate(()=>{const r=document.querySelector('.canvas-rulers'),s=document.querySelector('.canvas-rulers-ruler--x');return {container:getComputedStyle(r).pointerEvents,strip:getComputedStyle(s).pointerEvents,role:s.getAttribute('role'),tab:s.tabIndex,name:s.getAttribute('aria-label'),labelsHidden:document.querySelector('.canvas-rulers-labels').getAttribute('aria-hidden')};});
+ assert(info.container==='none'&&info.strip==='auto'&&info.role==='button'&&info.tab===0&&/horizontal guide/.test(info.name)&&info.labelsHidden==='true','Rulers semantics '+JSON.stringify(info));
  const host=await hostBox();
  const hitAt=(x,y)=>page.evaluate(([x,y])=>{const el=document.elementFromPoint(x,y);return el?.closest('.canvas-rulers-ruler')?'strip':(el?.tagName??'none');},[x,y]);
  assert(await hitAt(host.x+300,host.y+5)==='strip','The top ruler strip does not take pointers');
@@ -91,6 +91,26 @@ await check('snap marks show on the rulers during a real drag and clear after re
  await page.mouse.up();
  assert(near(markX,text.left,3),'X snap mark at '+markX+', expected the text edge at '+text.left);
  await page.waitForFunction(()=>document.querySelector('.canvas-rulers-ruler--x .canvas-rulers-mark').hidden);
+});
+
+await check('keyboard adds, moves and removes guides without moving the selected object',async()=>{
+ await open();
+ const host=await hostBox();
+ await page.evaluate(()=>window.rulersFixture.canvas.select(window.rulersFixture.rect));
+ await page.locator('.canvas-rulers-ruler--x').focus();
+ await page.keyboard.press('Enter');
+ const added=await page.evaluate(()=>({cls:document.activeElement.className,value:document.activeElement.getAttribute('aria-valuenow'),role:document.activeElement.getAttribute('role')}));
+ const middle=String(Math.round(host.height/2));
+ assert(added.cls.includes('canvas-rulers-guide--horizontal')&&added.role==='separator'&&added.value===middle,'Enter did not add a centred horizontal guide: '+JSON.stringify(added));
+ const before=await boxOf('#rect');
+ await page.keyboard.press('ArrowDown');await page.keyboard.press('Shift+ArrowDown');
+ const moved=await page.evaluate(()=>document.activeElement.getAttribute('aria-valuenow'));
+ assert(moved===String(Math.round(host.height/2)+11),'Arrow keys left the guide at '+moved+', expected '+(Math.round(host.height/2)+11));
+ const after=await boxOf('#rect');
+ assert(near(after.left,before.left,0.5)&&near(after.top,before.top,0.5),'Guide arrow keys moved the selected object');
+ await page.keyboard.press('Delete');
+ const back=await page.evaluate(()=>({cls:document.activeElement.className,guides:document.querySelectorAll('.canvas-rulers-guide').length}));
+ assert(back.guides===0&&back.cls.includes('canvas-rulers-ruler--x'),'Delete did not remove the guide and return focus to its ruler: '+JSON.stringify(back));
 });
 
 await check('rulers mount with the camera off and on',async()=>{
