@@ -149,6 +149,12 @@ export interface CanvasInstance {
   getGuides(): Readonly<CanvasGuides>;
   /** Calls the listener when the selection box or a snapped line changes. There is no initial call. Returns an unsubscribe function. */
   subscribeGuides(listener:(guides:Readonly<CanvasGuides>)=>void):()=>void;
+  /**
+   * Visit-local guide lines that objects snap to during pointer drags (align snapping must be on). `x` lines are vertical
+   * and `y` lines horizontal, in host-local CSS pixels. Each axis takes up to 50 finite values within ±100,000. Never saved.
+   * Returns a failed result once the canvas is destroyed. Throws TypeError or RangeError for invalid lines.
+   */
+  setGuideLines(lines:{readonly x?:readonly number[];readonly y?:readonly number[]}):CommandResult;
   saveDocument(): CanvasDocument;
   loadDocument(document: unknown): CommandResult;
   focus(): boolean;

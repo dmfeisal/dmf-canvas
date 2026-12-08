@@ -130,6 +130,8 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
   // only while someone subscribes, in the same frame as the labels, and never draws it.
   const guideListeners = new Set();
   let guideSelection = null, guideSnap = { x: null, y: null };
+  // Visit-local guide lines from the rulers (setGuideLines): host-local CSS pixels, never saved or in history.
+  let guideLines = { x: [], y: [] };
   function selectionBox(entries) {
     if (!alive || !entries.length || editing || creation) return null;
     const rects = entries.map(entry => entry.element.getBoundingClientRect()), area = root.getBoundingClientRect();
@@ -548,10 +550,12 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     const peers = [...owners.values()].filter(entry => usable(entry) && !entries.includes(entry)).slice(0, snapPeers)
       .map(entry => entry.element.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
     const area = root.getBoundingClientRect(), grid = world ? world.getBoundingClientRect() : null;
+    // Guide lines snap like peer edges. snapAxis only uses them when align snapping is on.
+    const guideXs = guideLines.x.map(value => area.left + root.clientLeft + value), guideYs = guideLines.y.map(value => area.top + root.clientTop + value);
     return { left, top, width: right - left, height: bottom - top, scale, peers,
       // Grid dots sit on the world's 24px lattice: its origin is the world element's drawn top-left.
       gridX: grid ? grid.left : area.left + root.clientLeft, gridY: grid ? grid.top : area.top + root.clientTop,
-      xs: peers.flatMap(r => [r.left, r.left + r.width / 2, r.right]), ys: peers.flatMap(r => [r.top, r.top + r.height / 2, r.bottom]),
+      xs: [...peers.flatMap(r => [r.left, r.left + r.width / 2, r.right]), ...guideXs], ys: [...peers.flatMap(r => [r.top, r.top + r.height / 2, r.bottom]), ...guideYs],
       originX: area.left + root.clientLeft, originY: area.top + root.clientTop };
   }
   function snapAxis(start, size, movement, lines, origin, scale, minimum, maximum) {
@@ -1316,6 +1320,23 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
     getGuides() {
       if (!alive) return Object.freeze({ selection: null, snap: Object.freeze({ x: null, y: null }) });
       return Object.freeze({ selection: selectionBox([...selection].filter(usable)), snap: Object.freeze({ ...guideSnap }) });
+    },
+    /**
+     * Visit-local guide lines that objects snap to during pointer drags (docs/prd/RULERS.md). `x` lines are vertical and
+     * `y` lines horizontal, in host-local CSS pixels. Each axis takes up to 50 finite values within ±100,000. Never saved.
+     */
+    setGuideLines(lines) {
+      if (!alive) return result(false, 'destroyed');
+      if (!lines || Object.getPrototypeOf(lines) !== Object.prototype || Object.keys(lines).some(key => key !== 'x' && key !== 'y')) throw new TypeError('Guide lines take { x, y } arrays.');
+      const bounded = value => {
+        if (!Array.isArray(value) || value.length > 50) throw new RangeError('Up to 50 guide lines per axis.');
+        return Object.freeze(value.map(item => {
+          if (!Number.isFinite(item) || item < -100000 || item > 100000) throw new RangeError('Guide lines must be finite and within ±100,000 pixels.');
+          return item;
+        }));
+      };
+      guideLines = Object.freeze({ x: bounded(lines.x ?? []), y: bounded(lines.y ?? []) });
+      return result(true);
     },
     /** Calls the listener when the selection box or a snapped line changes. No initial call: read getGuides() first. Returns an unsubscribe function. */
     subscribeGuides(listener) {

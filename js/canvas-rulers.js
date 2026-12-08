@@ -1,17 +1,20 @@
-// Optional rulers (docs/prd/RULERS.md, 0.8.0-alpha.1): a top and a left ruler over a canvas host, in screen pixels from the
-// host's padding-box top-left. They read only the canvas's guide state (selection box and snapped lines) and never write
-// to the canvas. Nothing mounts until createCanvasRulers is called. Destroy removes them and their observer.
-const SIZE = 20, LABEL_STEP = 100;
+// Optional rulers (docs/prd/RULERS.md): a top and a left ruler over a canvas host, in screen pixels from the host's
+// padding-box top-left. They read the canvas's guide state (selection box and snapped lines) and never change objects.
+// Dragging out of a ruler creates a red guide line; dragging a guide moves it; dropping a guide back on its ruler removes
+// it. Guide lines are passed to the canvas with setGuideLines, so objects snap to them. They are visit-local and never
+// saved. Nothing mounts until createCanvasRulers is called. Destroy removes the rulers, their guides and their observer.
+const SIZE = 20, LABEL_STEP = 100, MAX_LINES = 50;
 
 const markup = '<i class="canvas-rulers-corner"></i>'
   + '<div class="canvas-rulers-ruler canvas-rulers-ruler--x"><span class="canvas-rulers-span" hidden></span><span class="canvas-rulers-mark" hidden></span><div class="canvas-rulers-labels"></div></div>'
-  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--y"><span class="canvas-rulers-span" hidden></span><span class="canvas-rulers-mark" hidden></span><div class="canvas-rulers-labels"></div></div>';
+  + '<div class="canvas-rulers-ruler canvas-rulers-ruler--y"><span class="canvas-rulers-span" hidden></span><span class="canvas-rulers-mark" hidden></span><div class="canvas-rulers-labels"></div></div>'
+  + '<div class="canvas-rulers-guides"></div>';
 
 export function createCanvasRulers(host, { canvas } = {}) {
   const view = host?.ownerDocument?.defaultView;
   if (!view || !(host instanceof view.HTMLElement)) throw new TypeError('Rulers need an HTML host.');
-  if (typeof canvas?.getGuides !== 'function' || typeof canvas?.subscribeGuides !== 'function') {
-    throw new TypeError('Rulers need a canvas instance with getGuides() and subscribeGuides().');
+  if (typeof canvas?.getGuides !== 'function' || typeof canvas?.subscribeGuides !== 'function' || typeof canvas?.setGuideLines !== 'function') {
+    throw new TypeError('Rulers need a canvas instance with getGuides(), subscribeGuides() and setGuideLines().');
   }
   const doc = host.ownerDocument;
   const node = doc.createElement('div');
@@ -65,7 +68,89 @@ export function createCanvasRulers(host, { canvas } = {}) {
     if (snapY !== null) axes.y.markNode.style.top = snapY + 'px';
   }
 
+  // Guide lines. A line from the top ruler is horizontal and stored as a `y` value; one from the left ruler is vertical
+  // and stored as an `x` value. Values are host-local pixels.
+  const lines = { x: [], y: [] };
+  const byNode = new Map();
+  const layer = node.querySelector('.canvas-rulers-guides');
+  let drag = null;
   let open = true;
+  function place(line) {
+    if (line.axis === 'x') line.node.style.left = line.value + 'px';
+    else line.node.style.top = line.value + 'px';
+  }
+  function createLine(axis) {
+    const element = doc.createElement('div');
+    element.className = 'canvas-rulers-guide canvas-rulers-guide--' + (axis === 'x' ? 'vertical' : 'horizontal');
+    element.setAttribute('aria-hidden', 'true');
+    const line = { axis, value: 0, node: element };
+    byNode.set(element, line);
+    lines[axis].push(line);
+    layer.append(element);
+    return line;
+  }
+  function removeLine(line) {
+    line.node.remove();
+    byNode.delete(line.node);
+    lines[line.axis] = lines[line.axis].filter(item => item !== line);
+  }
+  function clearLines() {
+    for (const axis of ['x', 'y']) for (const line of lines[axis]) { line.node.remove(); byNode.delete(line.node); }
+    lines.x = [];
+    lines.y = [];
+  }
+  function publish() {
+    if (!open) return;
+    canvas.setGuideLines({ x: lines.x.map(line => line.value), y: lines.y.map(line => line.value) });
+  }
+  function pointerIn(event) {
+    const rect = host.getBoundingClientRect();
+    return { x: event.clientX - rect.left - host.clientLeft, y: event.clientY - rect.top - host.clientTop };
+  }
+  // A line dropped over its own ruler strip is removed. The top ruler (x) holds horizontal lines, the left ruler (y) vertical ones.
+  function overRuler(axis, point) {
+    return (axis === 'x' ? point.x : point.y) < SIZE;
+  }
+  function moveTo(event) {
+    const { line } = drag;
+    const point = pointerIn(event);
+    const limit = line.axis === 'x' ? host.clientWidth : host.clientHeight;
+    line.value = Math.min(Math.max(line.axis === 'x' ? point.x : point.y, 0), limit);
+    place(line);
+  }
+  function onPointerDown(event) {
+    if (!open || drag || event.button !== 0) return;
+    const target = event.target;
+    let line = byNode.get(target.closest?.('.canvas-rulers-guide') ?? null) ?? null;
+    if (!line) {
+      const strip = target.closest?.('.canvas-rulers-ruler');
+      if (!strip) return;
+      // The top ruler (x) makes horizontal lines, so their axis is `y`; the left ruler makes vertical lines (`x`).
+      const axis = strip === axes.x.ruler ? 'y' : 'x';
+      if (lines[axis].length >= MAX_LINES) return;
+      line = createLine(axis);
+    }
+    drag = { line };
+    event.preventDefault();
+    target.setPointerCapture?.(event.pointerId);
+    moveTo(event);
+  }
+  function onPointerMove(event) {
+    if (drag) moveTo(event);
+  }
+  function onPointerEnd(event) {
+    if (!drag) return;
+    const { line } = drag;
+    drag = null;
+    if (overRuler(line.axis, pointerIn(event))) removeLine(line);
+    publish();
+  }
+  node.addEventListener('pointerdown', onPointerDown);
+  node.addEventListener('pointermove', onPointerMove);
+  node.addEventListener('pointerup', onPointerEnd);
+  node.addEventListener('pointercancel', onPointerEnd);
+
+  // Labels and the selection span follow the canvas. Snapping reads the guide lines when a drag starts.
   const unsubscribe = canvas.subscribeGuides(guides => { if (open) render(guides); });
   render(canvas.getGuides());
   measure();
@@ -74,11 +159,25 @@ export function createCanvasRulers(host, { canvas } = {}) {
   observer?.observe(host);
 
   return Object.freeze({
+    /** Removes every guide line and tells the canvas. Safe to call at any time. */
+    clearGuides() {
+      if (!open) return;
+      drag = null;
+      clearLines();
+      publish();
+    },
     destroy() {
       if (!open) return;
+      drag = null;
+      clearLines();
+      publish();
       open = false;
       unsubscribe();
       observer?.disconnect();
+      node.removeEventListener('pointerdown', onPointerDown);
+      node.removeEventListener('pointermove', onPointerMove);
+      node.removeEventListener('pointerup', onPointerEnd);
+      node.removeEventListener('pointercancel', onPointerEnd);
       node.remove();
     },
   });
