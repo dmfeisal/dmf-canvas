@@ -1,6 +1,9 @@
 import type {CanvasInstance} from './index.js';
-/** The canvas surface the rulers read: guide state only. Rulers never change the canvas. */
-export type CanvasRulersSource = Pick<CanvasInstance,'getGuides'|'subscribeGuides'|'setGuideLines'>;
+/**
+ * The canvas surface the rulers read: guide state only. Rulers never change the canvas. Ticks follow the camera when
+ * `getCamera` and `subscribe` exist (canvases with a camera); otherwise they stay fixed.
+ */
+export type CanvasRulersSource = Pick<CanvasInstance,'getGuides'|'subscribeGuides'|'setGuideLines'> & Partial<Pick<CanvasInstance,'getCamera'|'subscribe'>>;
 export interface CanvasRulersOptions {
   /** The canvas whose selection and snapping the rulers show. */
   canvas:CanvasRulersSource;

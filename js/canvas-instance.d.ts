@@ -146,6 +146,8 @@ export interface CanvasInstance {
   configure(patch:CanvasSettingsPatch):CommandResult;
   getState(): Readonly<CanvasState>;
   /** The current guide state. Measures the selection on demand. */
+  /** The current camera (a frozen copy), or null on hosts without one. Cheap; never builds the object list. */
+  getCamera(): Readonly<CanvasCamera> | null;
   getGuides(): Readonly<CanvasGuides>;
   /** Calls the listener when the selection box or a snapped line changes. There is no initial call. Returns an unsubscribe function. */
   subscribeGuides(listener:(guides:Readonly<CanvasGuides>)=>void):()=>void;

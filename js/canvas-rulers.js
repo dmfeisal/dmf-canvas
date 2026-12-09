@@ -33,24 +33,41 @@ export function createCanvasRulers(host, { canvas } = {}) {
     axis.labels = axis.ruler.querySelector('.canvas-rulers-labels');
   }
 
-  // Labels run 0, 100, 200 ... along each ruler; rebuilt only when the host's size on that axis changes.
-  function labelAxis(axis, length) {
-    if (axis.length === length) return;
-    axis.length = length;
-    const fragment = doc.createDocumentFragment();
-    for (let value = 0; value <= length; value += LABEL_STEP) {
-      const label = doc.createElement('span');
-      label.className = 'canvas-rulers-label';
-      label.textContent = String(value);
-      label.style[axis.at] = value + 'px';
-      fragment.append(label);
+  // Labels count screen pixels from the world origin (docs/prd/RULERS.md, decision 8): a label at host position p reads
+  // p minus the origin, so 0 slides with pan and moves as the zoom changes. Without a camera the origin is the host's
+  // top-left and the labels run 0, 100, 200 ... Label elements are rebuilt only when the visible range or the host size
+  // changes; otherwise only their positions move, so panning writes styles and never creates elements.
+  function worldOrigin() {
+    const camera = typeof canvas.getCamera === 'function' ? canvas.getCamera() : null;
+    return camera ? { x: -camera.x * camera.scale, y: -camera.y * camera.scale } : { x: 0, y: 0 };
+  }
+  function labelAxis(axis, length, start) {
+    if (axis.length === length && axis.start === start) return;
+    const first = Math.ceil(-start / LABEL_STEP), count = Math.max(0, Math.floor((length - start) / LABEL_STEP) - first + 1);
+    if (axis.length !== length || axis.first !== first || axis.count !== count) {
+      axis.length = length;
+      axis.first = first;
+      axis.count = count;
+      const fragment = doc.createDocumentFragment();
+      for (let index = 0; index < count; index++) {
+        const label = doc.createElement('span');
+        label.className = 'canvas-rulers-label';
+        label.textContent = String((first + index) * LABEL_STEP);
+        fragment.append(label);
+      }
+      axis.labels.replaceChildren(fragment);
     }
-    axis.labels.replaceChildren(fragment);
+    axis.start = start;
+    const labels = axis.labels.children;
+    for (let index = 0; index < labels.length; index++) {
+      labels[index].style[axis.at] = (start + (first + index) * LABEL_STEP) + 'px';
+    }
   }
   function measure() {
     if (!node.isConnected) return;
-    labelAxis(axes.x, host.clientWidth);
-    labelAxis(axes.y, host.clientHeight);
+    const origin = worldOrigin();
+    labelAxis(axes.x, host.clientWidth, origin.x);
+    labelAxis(axes.y, host.clientHeight, origin.y);
   }
 
   // Guide state arrives in host-local pixels, so drawing never reads layout.
@@ -200,6 +217,8 @@ export function createCanvasRulers(host, { canvas } = {}) {
 
   // Labels and the selection span follow the canvas. Snapping reads the guide lines when a drag starts.
   const unsubscribe = canvas.subscribeGuides(guides => { if (open) render(guides); });
+  // Camera changes reach the rulers through the canvas's general subscription. The listener only compares numbers.
+  const unsubscribeCamera = typeof canvas.subscribe === 'function' ? canvas.subscribe(() => { if (open) measure(); }) : () => {};
   render(canvas.getGuides());
   measure();
   // Only the host's size matters here: the rulers never observe the page.
@@ -221,6 +240,7 @@ export function createCanvasRulers(host, { canvas } = {}) {
       publish();
       open = false;
       unsubscribe();
+      unsubscribeCamera();
       observer?.disconnect();
       node.removeEventListener('pointerdown', onPointerDown);
       node.removeEventListener('pointermove', onPointerMove);
