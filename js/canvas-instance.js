@@ -1316,6 +1316,10 @@ export function createCanvas(host, { documents = null, clipboard = null, readOnl
       if(world)setCamera(cameraView);
       emit();return result(true);
     },
+    /** The current camera as a frozen copy, or null without a camera. Cheap: unlike getState(), it never builds the object list. */
+    getCamera() {
+      return world ? Object.freeze({ ...cameraView }) : null;
+    },
     /** Read-only guide state (docs/prd/RULERS.md): the selection's box and the snapped lines, in host-local CSS pixels. */
     getGuides() {
       if (!alive) return Object.freeze({ selection: null, snap: Object.freeze({ x: null, y: null }) });

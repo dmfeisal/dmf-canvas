@@ -113,6 +113,30 @@ await check('keyboard adds, moves and removes guides without moving the selected
  assert(back.guides===0&&back.cls.includes('canvas-rulers-ruler--x'),'Delete did not remove the guide and return focus to its ruler: '+JSON.stringify(back));
 });
 
+await check('ticks follow pan and zoom: every label sits its distance from the world origin',async()=>{
+ await open('?camera=1');
+ const origin=()=>page.evaluate(()=>{const c=window.rulersFixture.canvas.getCamera();return {x:-c.x*c.scale,y:-c.y*c.scale,scale:c.scale};});
+ const labelsOn=axis=>page.evaluate(axis=>[...document.querySelectorAll('.canvas-rulers-ruler--'+axis+' .canvas-rulers-label')].map(l=>({text:parseFloat(l.textContent),pos:parseFloat(axis==='x'?l.style.left:l.style.top)})),axis);
+ const verify=async step=>{
+  const o=await origin();
+  for(const axis of ['x','y']){
+   const labels=await labelsOn(axis), at=axis==='x'?o.x:o.y;
+   assert(labels.length>0,step+': no '+axis+' labels');
+   for(const l of labels) assert(near(l.text,l.pos-at,0.5),step+': '+axis+' label '+l.text+' sits at '+l.pos+' but the world origin is at '+at);
+  }
+  return o;
+ };
+ const start=await verify('start');
+ await page.evaluate(()=>window.rulersFixture.canvas.execute('camera',{x:-50,y:-30}));
+ const panned=await verify('after pan');
+ assert(near(panned.x,50,0.5)&&near(panned.y,30,0.5),'Pan did not move the origin to 50,30: '+JSON.stringify(panned));
+ const zeroAt=await page.evaluate(()=>{const l=[...document.querySelectorAll('.canvas-rulers-ruler--x .canvas-rulers-label')].find(el=>el.textContent==='0');return l?parseFloat(l.style.left):null;});
+ assert(zeroAt!==null&&near(zeroAt,50,0.5),'The 0 label is not at the panned origin: '+zeroAt);
+ await page.evaluate(()=>window.rulersFixture.canvas.execute('zoom',{to:2,around:{x:100,y:100}}));
+ const zoomed=await verify('after zoom');
+ assert(near(zoomed.scale,2,0.001)&&zoomed.x!==panned.x,'Zoom did not change the scale and origin: '+JSON.stringify(zoomed));
+});
+
 await check('rulers mount with the camera off and on',async()=>{
  await open();
  assert((await counts()).rulers===1,'Camera off: no rulers');

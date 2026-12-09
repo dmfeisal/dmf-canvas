@@ -8,6 +8,12 @@ Covers the portable identity work (experimental portable documents) and the Expo
 - The shared custom host (`examples/shared/custom-host.js`) has an **Export PNG** button. It uses `dmf-canvas/export` with a copy of the example renderer, so the framework and Astro fixtures that copy that one file keep working. Example code only; the package is unchanged.
 - The configurator's preview has an **Export PNG** action in More › Board. It exports the selection, or the visible canvas when nothing is selected, at 2×, through `dmf-canvas/export` and an example renderer (`examples/configurator/canvas-export-renderer.js`) that draws the host through an SVG foreignObject. The example renderer embeds the page's stylesheets, but not fonts or images loaded from other origins, so the PNG can differ from the screen for those. Generated code includes the renderer as a fifth file, and the configurator's import map includes `dmf-canvas/export`.
 
+## 0.8.0-alpha.4 (private, experimental, not yet packed)
+
+- **Ticks follow the camera:** on a camera host the ruler labels count screen pixels from the world origin, so they move with pan and zoom. Labels stay 100px apart on screen. Hosts without a camera are unchanged.
+- **API:** `getCamera()` returns the current camera as a frozen copy, or null without one. It is cheap, unlike `getState()`. The rulers accept it optionally, so older canvases still work.
+- Board, clipboard, draft and portable formats are unchanged.
+
 ## 0.8.0-alpha.3 (private, experimental, not yet packed)
 
 - **Keyboard guides:** each ruler is a named button; Enter or Space adds a guide at the middle of the host. A focused guide moves with the arrow keys (Shift for 10px) and is removed with Delete or Backspace, which returns focus to its ruler. Guide keys never reach canvas shortcuts or nudge objects. The rulers are no longer `aria-hidden`; labels remain decorative.
